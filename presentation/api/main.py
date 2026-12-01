@@ -1,11 +1,7 @@
 import os
 from datetime import date, datetime, time
-from fastapi import Depends, FastAPI, HTTPException
-
 from dotenv import load_dotenv
-from fastapi import FastAPI
 from pydantic import BaseModel
-
 from application.dto.solicitud_dto import SolicitudDTO
 from application.use_cases.crear_solicitud import CrearSolicitud
 from application.use_cases.listar_solicitudes import ListarSolicitudes
@@ -19,6 +15,13 @@ from application.use_cases.finalizar_servicio import FinalizarServicio
 from application.use_cases.iniciar_servicio import IniciarServicio
 from application.use_cases.marcar_servicio_proximo_a_iniciar import MarcarServicioProximoAIniciar
 from application.use_cases.mostrar_citas_hoy import MostrarCitasHoy
+from infrastructure.repositories.sql_server_usuario_repository import SqlServerUsuarioRepository
+from infrastructure.security.argon2hasheador import Argon2Hasheador
+from application.use_cases.iniciar_sesion import IniciarSesion
+from application.exceptions import CredencialesInvalidas
+from itsdangerous import URLSafeTimedSerializer
+from presentation.configuration import DURACION_SESION_SEGUNDOS
+from fastapi import Depends, FastAPI, HTTPException, Response
 
 load_dotenv()
 
@@ -49,6 +52,10 @@ class ServicioRespuesta(BaseModel):
     fecha_hora_fin_real: datetime | None
     duracion_real: int | None
     estado: str
+
+class LoginEntrada(BaseModel):
+    nombre_usuario: str
+    password: str
 
 
 def obtener_repo_servicios():
@@ -81,6 +88,19 @@ class SolicitudEntrada(BaseModel):
 
 def obtener_repo_solicitudes():
     return SqlServerSolicitudRepository(os.getenv("DB_CONNECTION_STRING"))
+
+def obtener_repo_usuario():
+    return SqlServerUsuarioRepository(os.getenv("DB_CONNECTION_STRING"))
+
+
+def obtener_hasheador():
+    return Argon2Hasheador()
+
+def obtener_serializador():
+    return URLSafeTimedSerializer(os.getenv("CLAVE_SECRETA"))
+
+def obtener_cookie_segura():
+    return os.getenv("COOKIE_SEGURA", "false").lower() == "true"
 
 
 def a_respuesta(s):
@@ -180,3 +200,24 @@ def finalizar_servicio(servicio_id: int, repo=Depends(obtener_repo_servicios)):
 def mostrar_citas_hoy(repo=Depends(obtener_repo_servicios)):
     servicios = MostrarCitasHoy(repo).ejecutar()
     return [a_respuesta_servicio(s) for s in servicios]
+
+@app.post("/login")
+def login(
+    entrada: LoginEntrada,
+    response: Response,
+    repo=Depends(obtener_repo_usuario),
+    hasheador=Depends(obtener_hasheador),
+    serializador=Depends(obtener_serializador),
+    cookie_segura=Depends(obtener_cookie_segura),
+):
+    try:
+        nombre = IniciarSesion(repo, hasheador).ejecutar(entrada.nombre_usuario, entrada.password)
+    except CredencialesInvalidas:
+        raise HTTPException(status_code=401, detail="Credenciales Invalidas")
+    response.set_cookie(key="session", value=serializador.dumps(nombre),httponly=True,max_age=DURACION_SESION_SEGUNDOS,samesite="strict", secure=cookie_segura,)
+    return {"nombre_usuario": nombre}
+
+@app.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(key="session")
+    return {"mensaje": "Sesión cerrada"}

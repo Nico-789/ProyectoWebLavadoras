@@ -45,15 +45,18 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
   - [x] `POST /solicitudes/{id}/convertir` (201, devuelve el servicio creado)
   - [x] `POST /servicios/{id}/proximo-a-iniciar`, `/iniciar` y `/finalizar` (404 y 409)
   - [x] `GET /servicios/hoy`
-- [x] Modelos Pydantic de entrada y respuesta en la capa de presentación (`SolicitudEntrada`, `SolicitudRespuesta`, `ServicioRespuesta`)
-- [x] `SolicitudDTO` acepta `id=None`
+  - [x] Modelos Pydantic de entrada y respuesta en la capa de presentación (`SolicitudEntrada`, `SolicitudRespuesta`, `ServicioRespuesta`)
+  - [x] `SolicitudDTO` acepta `id=None`
 
 ### Login para tu papá (Fase 6, avance)
 - [x] **#1** Entidad `Usuario` (`id`, `nombre_usuario`, `password_hash`); un nombre vacío o solo con espacios lanza `ValueError` (3 pruebas)
 - [x] **#2** `UsuarioRepository` en `domain/repositories/` e `InMemoryUsuarioRepository` con `obtener_por_nombre` y `guardar` (id autoincremental y nombre único, que lanza `ValueError`). 6 pruebas. `obtener_por_id` se dejó fuera a propósito: ningún caso de uso lo necesita
 - [x] **#3** Hasheo de contraseñas: interfaz `HasheadorPassword` en `application/interfaces/` y `Argon2Hasheador` en `infrastructure/security/` (librería `argon2-cffi`, sin criptografía propia). 5 pruebas
 - [x] **#4** Caso de uso `IniciarSesion` y excepción `CredencialesInvalidas` (sin parámetros, mensaje fijo). Usuario inexistente y contraseña mala lanzan exactamente el mismo error. Devuelve el `nombre_usuario`. 3 pruebas con un hasheador falso
-- [x] **#5 (parcial)** Tabla `Usuario` con `UNIQUE` en `nombre_usuario` en `LavadorasDB` y `LavadorasTestDB`; `SqlServerUsuarioRepository` (`INSERT`, `UPDATE`, y el `IntegrityError` de la base se traduce al mismo `ValueError` que lanza el repositorio en memoria). 4 pruebas de integración: guardar y recuperar, nombre inexistente, nombre repetido y actualización sin duplicar
+- [x] **#5** Tabla `Usuario` con `UNIQUE` en `nombre_usuario` en `LavadorasDB` y `LavadorasTestDB`; `SqlServerUsuarioRepository` (`INSERT`, `UPDATE`, y el `IntegrityError` de la base se traduce al mismo `ValueError` que lanza el repositorio en memoria). 4 pruebas de integración: guardar y recuperar, nombre inexistente, nombre repetido y actualización sin duplicar
+- [x] **#5** Caso de uso `CrearUsuario` (devuelve el `nombre_usuario`; contraseña vacía lanza `ValueError`) con su test del caso feliz
+- [x] **#5** Script `scripts/crear_usuario_papa.py` que crea el usuario de tu papá: lee la cadena de conexión (`DB_CONNECTION_STRING`) y la contraseña (`USUARIO_PAPA_PASSWORD`) de variables de entorno, así la contraseña no queda en el código ni en Git. Termina con `sys.exit(1)` si falta alguna variable o si `CrearUsuario` lanza `ValueError`. Usa `Argon2Hasheador` y `SqlServerUsuarioRepository`. Se ejecuta desde la raíz con `python -m scripts.crear_usuario_papa`, con las variables definidas en la terminal (Python no lee el `.env` solo). Ya se corrió contra `LavadorasDB`
+- [x] **#6** Sesión con cookie firmada en la API (solo el `nombre_usuario` adentro): `POST /login` fija la cookie con vencimiento, `POST /logout` la elimina, la clave secreta de la sesión vive en `.env`, y hay tests de cookie al entrar bien y nada al entrar mal. Comprobado con la API corriendo: la cookie aparece al iniciar sesión y desaparece al cerrarla
 - [x] Mutation testing manual aplicado a `Usuario`, `InMemoryUsuarioRepository`, `Argon2Hasheador`, `IniciarSesion` y al repositorio SQL
 
 ### Mantenimiento
@@ -69,13 +72,6 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ## ⏳ Tareas Pendientes
 
 ### 🔐 Login para tu papá (lo que falta)
-- [ ] **#5** Script para crear el usuario de tu papá: la contraseña no queda en el código ni en Git (decidir si se pide por consola o desde una variable de entorno); usa `Argon2Hasheador` y `SqlServerUsuarioRepository`
-- [ ] **#6** Sesión con cookie en la API:
-  - [ ] Decidir cookie firmada o JWT (recomendado para este panel: cookie firmada, con solo el `nombre_usuario` adentro)
-  - [ ] `POST /login` que fija la cookie firmada y con vencimiento
-  - [ ] `POST /logout`
-  - [ ] Clave secreta de la sesión en `.env`
-  - [ ] Tests: cookie al entrar bien, nada al entrar mal
 - [ ] **#7** Proteger los endpoints del panel:
   - [ ] Dependencia que exige sesión y responde `401` si no la hay
   - [ ] Aplicarla a listar, rechazar, convertir, las tres transiciones de servicio y `GET /servicios/hoy`
@@ -106,7 +102,6 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ### 🧭 Decisiones pendientes
 - Cómo se llena el electrodoméstico y el tipo de servicio: hoy son dos ids sueltos sin tablas que los definan; el formulario necesita una lista fija o esas tablas
 - Que el horario permitido (6 am a 4 pm) quede validado en el formulario (ver también la regla de negocio en los pendientes menores)
-- Cookie firmada o JWT para la sesión (punto 6 del login)
 
 ### 🧹 Pendientes menores
 - [ ] Escribir `README.md` (qué hace el proyecto, cómo correr `pytest`, cómo levantar la API con `uvicorn presentation.api.main:app --reload`, estructura de carpetas)
@@ -127,7 +122,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 
 ---
 
-## ⚠️ Deuda técnica conocida
+## ⚠ Deuda técnica conocida
 
 - `MostrarCitasHoy` usa `date.today()` por dentro, así que sus tests (y el de `GET /servicios/hoy`) dependen de la fecha del sistema. Si hiciera falta, pasar la fecha como parámetro de `ejecutar`.
 - En los dos repositorios SQL, los métodos de lectura (`obtener_por_id` y los `listar_*`) usan `with` (que en `pyodbc` no cierra la conexión), mientras `guardar` y `eliminar` usan `try/finally` con `close()`. Unificar el estilo de conexión.
@@ -136,23 +131,25 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - `InMemoryUsuarioRepository` distingue mayúsculas (`papa` y `Papa` son usuarios distintos) y SQL Server, con su configuración habitual, no. Los dos repositorios se comportan distinto en ese punto.
 - `SqlServerUsuarioRepository` traduce cualquier `IntegrityError` a "Ya existe un usuario con ese nombre". Hoy el único motivo posible es el `UNIQUE`, pero si apareciera otra restricción el mensaje sería engañoso.
 - Un `UPDATE` sobre un id que no existe no falla ni crea nada en SQL Server; el repositorio en memoria lo crearía.
+- `scripts/crear_usuario_papa.py` solo atrapa `ValueError`: si la base no responde o la tabla `Usuario` no existe, el error de `pyodbc` sale sin capturar. El script no tiene pruebas automáticas.
 
 ---
 
 ## 📊 Progreso General
 
 ```
-Tests:              103/103 pasando
-Login para tu papá: 4 de 8 puntos completos, el 5 va a la mitad
+Tests: todos pasando
+Login para tu papá: 6 de 8 puntos completos
 Formulario cliente: 0 de 6 puntos
 ```
 
 ### Desglose por capa (las capas originales)
+
 ```
-Domain:          [██████████] 100% (5/5)
-Infrastructure:  [██████████] 100% (4/4)
-Application:     [██████████] 100% (8/8)
-Presentation:    [██████████] 100% (1/1)
+Domain:         [██████████] 100% (5/5)
+Infrastructure: [██████████] 100% (4/4)
+Application:    [██████████] 100% (8/8)
+Presentation:   [██████████] 100% (1/1)
 ```
 
 ---
