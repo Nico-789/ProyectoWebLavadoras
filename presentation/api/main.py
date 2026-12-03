@@ -22,6 +22,8 @@ from application.exceptions import CredencialesInvalidas
 from itsdangerous import URLSafeTimedSerializer
 from presentation.configuration import DURACION_SESION_SEGUNDOS
 from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Cookie
+from itsdangerous import BadSignature
 
 load_dotenv()
 
@@ -103,6 +105,20 @@ def obtener_cookie_segura():
     return os.getenv("COOKIE_SEGURA", "false").lower() == "true"
 
 
+def exigir_sesion(
+    
+    session: str | None = Cookie(default=None),
+    serializador=Depends(obtener_serializador),
+
+):
+    if session is None:
+        raise HTTPException(status_code=401, detail="Sesion invalida")
+    try:
+        serializador.loads(session, max_age=DURACION_SESION_SEGUNDOS)
+    except BadSignature:
+        raise HTTPException(status_code=401, detail="Sesion invalida")
+
+
 def a_respuesta(s):
     return SolicitudRespuesta(
         id=s.id,
@@ -123,7 +139,7 @@ def estado():
     return {"estado": "ok"}
 
 
-@app.get("/solicitudes", response_model=list[SolicitudRespuesta])
+@app.get("/solicitudes", response_model=list[SolicitudRespuesta], dependencies=[Depends(exigir_sesion)])
 def listar_solicitudes(repo=Depends(obtener_repo_solicitudes)):
     solicitudes = ListarSolicitudes(repo).ejecutar()
     return [a_respuesta(s) for s in solicitudes]
@@ -147,7 +163,7 @@ def crear_solicitud(entrada: SolicitudEntrada, repo=Depends(obtener_repo_solicit
     solicitud = CrearSolicitud(repo).ejecutar(dto)
     return a_respuesta(solicitud)
 
-@app.post("/solicitudes/{solicitud_id}/rechazar", response_model=SolicitudRespuesta)
+@app.post("/solicitudes/{solicitud_id}/rechazar", response_model=SolicitudRespuesta, dependencies=[Depends(exigir_sesion)])
 def rechazar_solicitud(solicitud_id: int, repo=Depends(obtener_repo_solicitudes)):
     try:
         solicitud = RechazarSolicitud(repo).ejecutar(solicitud_id)
@@ -157,7 +173,7 @@ def rechazar_solicitud(solicitud_id: int, repo=Depends(obtener_repo_solicitudes)
         raise HTTPException(status_code=409, detail=str(error))
     return a_respuesta(solicitud)
 
-@app.post("/solicitudes/{solicitud_id}/convertir", response_model=ServicioRespuesta, status_code=201)
+@app.post("/solicitudes/{solicitud_id}/convertir", response_model=ServicioRespuesta, status_code=201, dependencies=[Depends(exigir_sesion)])
 def convertir_solicitud(
     solicitud_id: int,
     repo_solicitudes=Depends(obtener_repo_solicitudes),
@@ -181,22 +197,21 @@ def ejecutar_transicion(caso_uso, servicio_id):
     return a_respuesta_servicio(servicio)
 
 
-@app.post("/servicios/{servicio_id}/proximo-a-iniciar", response_model=ServicioRespuesta)
+@app.post("/servicios/{servicio_id}/proximo-a-iniciar", response_model=ServicioRespuesta, dependencies=[Depends(exigir_sesion)])
 def marcar_servicio_proximo_a_iniciar(servicio_id: int, repo=Depends(obtener_repo_servicios)):
     return ejecutar_transicion(MarcarServicioProximoAIniciar(repo), servicio_id)
 
-
-@app.post("/servicios/{servicio_id}/iniciar", response_model=ServicioRespuesta)
+@app.post("/servicios/{servicio_id}/iniciar", response_model=ServicioRespuesta, dependencies=[Depends(exigir_sesion)])
 def iniciar_servicio(servicio_id: int, repo=Depends(obtener_repo_servicios)):
     return ejecutar_transicion(IniciarServicio(repo), servicio_id)
 
 
-@app.post("/servicios/{servicio_id}/finalizar", response_model=ServicioRespuesta)
+@app.post("/servicios/{servicio_id}/finalizar", response_model=ServicioRespuesta,dependencies=[Depends(exigir_sesion)])
 def finalizar_servicio(servicio_id: int, repo=Depends(obtener_repo_servicios)):
     return ejecutar_transicion(FinalizarServicio(repo), servicio_id)
 
 
-@app.get("/servicios/hoy", response_model=list[ServicioRespuesta])
+@app.get("/servicios/hoy", response_model=list[ServicioRespuesta], dependencies=[Depends(exigir_sesion)])
 def mostrar_citas_hoy(repo=Depends(obtener_repo_servicios)):
     servicios = MostrarCitasHoy(repo).ejecutar()
     return [a_respuesta_servicio(s) for s in servicios]

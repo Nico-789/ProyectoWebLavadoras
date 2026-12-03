@@ -11,6 +11,8 @@ from presentation.api.main import app, obtener_repo_servicios, obtener_repo_soli
 from infrastructure.repositories.in_memory_servicio_repository import InMemoryServicioRepository
 from domain.entities.servicio import Servicio
 from domain.enum.estadoservicio import estadoServicio
+from itsdangerous import URLSafeTimedSerializer
+from presentation.api.main import obtener_serializador
 
 
 @pytest.fixture
@@ -27,7 +29,10 @@ def repo_servicio():
 def client(repo, repo_servicio):
     app.dependency_overrides[obtener_repo_solicitudes] = lambda: repo
     app.dependency_overrides[obtener_repo_servicios] = lambda: repo_servicio
-    yield TestClient(app)
+    app.dependency_overrides[obtener_serializador] = lambda: URLSafeTimedSerializer("clave-de-prueba")
+    cliente = TestClient(app)
+    cliente.cookies.set("session", URLSafeTimedSerializer("clave-de-prueba").dumps("papa"))
+    yield cliente
     app.dependency_overrides.clear()
 
 def test_health_responde_ok(client):

@@ -4,12 +4,14 @@ from domain.entities.usuario import Usuario
 from tests.application.fakes import HasheadorFalso
 from fastapi.testclient import TestClient
 from itsdangerous import URLSafeTimedSerializer
+from infrastructure.repositories.in_memory_solicitud_repository import InMemorySolicitudRepository
 from presentation.api.main import (
     app,
     obtener_repo_usuario,
     obtener_hasheador,
     obtener_serializador,
     obtener_cookie_segura,
+    obtener_repo_solicitudes
 )
 
 
@@ -22,9 +24,14 @@ def repo():
 def usuario_papa(repo):
     repo.guardar(Usuario(None, "papa", HasheadorFalso().hashear("clave123")))
 
+@pytest.fixture
+def repo_solicitudes():
+    return InMemorySolicitudRepository()
+
+
 
 @pytest.fixture
-def cliente(repo):
+def cliente(repo,repo_solicitudes):
     app.dependency_overrides[obtener_repo_usuario] = lambda: repo
     app.dependency_overrides[obtener_hasheador] = lambda: HasheadorFalso()
     app.dependency_overrides[obtener_serializador] = lambda: URLSafeTimedSerializer("clave-de-prueba")
@@ -109,3 +116,4 @@ def test_logout_borra_la_cookie_de_sesion(cliente):
     respuesta = cliente.post("/logout")
 
     assert "max-age=0" in respuesta.headers["set-cookie"].lower()
+
