@@ -58,6 +58,18 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [x] **#5** Script `scripts/crear_usuario_papa.py` que crea el usuario de tu papá: lee la cadena de conexión (`DB_CONNECTION_STRING`) y la contraseña (`USUARIO_PAPA_PASSWORD`) de variables de entorno, así la contraseña no queda en el código ni en Git. Termina con `sys.exit(1)` si falta alguna variable o si `CrearUsuario` lanza `ValueError`. Usa `Argon2Hasheador` y `SqlServerUsuarioRepository`. Se ejecuta desde la raíz con `python -m scripts.crear_usuario_papa`, con las variables definidas en la terminal (Python no lee el `.env` solo). Ya se corrió contra `LavadorasDB`
 - [x] **#6** Sesión con cookie firmada en la API (solo el `nombre_usuario` adentro): `POST /login` fija la cookie con vencimiento, `POST /logout` la elimina, la clave secreta de la sesión vive en `.env`, y hay tests de cookie al entrar bien y nada al entrar mal. Comprobado con la API corriendo: la cookie aparece al iniciar sesión y desaparece al cerrarla
 - [x] Mutation testing manual aplicado a `Usuario`, `InMemoryUsuarioRepository`, `Argon2Hasheador`, `IniciarSesion` y al repositorio SQL
+## Tarea 7: Proteger endpoints del panel 
+
+- [x] Dependencia `exigir_sesion`: lee la cookie `session`, verifica firma y vigencia (`max_age`) y responde 401 si falta, es inválida o venció.
+- [x] Aplicada a: listar solicitudes, rechazar, convertir, proximo-a-iniciar, iniciar, finalizar y `GET /servicios/hoy`.
+- [x] Públicos: `POST /solicitudes` y `GET /health`.
+- [x] Tests de 401 sin sesión para cada endpoint protegido (`test_proteccion_endpoints.py`).
+- [x] Tests de cookie inválida y cookie vencida.
+- [x] Tests de endpoints públicos (200 y 201 sin sesión).
+- [x] Tests existentes de la API actualizados para enviar cookie de sesión real.
+- [x] Pruebas de mutación: quitar `dependencies`, cambiar el `except` y quitar `max_age` ponen tests en rojo.
+
+**Pendiente / opcional:** mover `CLAVE_DE_PRUEBA` y la cookie válida a un `conftest.py` compartido; agrupar rutas protegidas con `APIRouter(dependencies=[...])`.
 
 ### Mantenimiento
 - [x] Mover `test_rechazar_solicitud.py` a `tests/application/` y renombrar su test con un nombre descriptivo
@@ -72,12 +84,6 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ## ⏳ Tareas Pendientes
 
 ### 🔐 Login para tu papá (lo que falta)
-- [ ] **#7** Proteger los endpoints del panel:
-  - [ ] Dependencia que exige sesión y responde `401` si no la hay
-  - [ ] Aplicarla a listar, rechazar, convertir, las tres transiciones de servicio y `GET /servicios/hoy`
-  - [ ] Dejar públicos `POST /solicitudes` y `/health`
-  - [ ] Tests: cada endpoint protegido responde `401` sin sesión
-  - [ ] Actualizar los tests actuales de la API, que hoy no mandan sesión
 - [ ] **#8** Límite de intentos de login, para frenar adivinar contraseñas
 - [ ] Opcional: igualar el tiempo de respuesta entre usuario inexistente y contraseña mala (hoy el primero responde más rápido porque no calcula ningún hash)
 - [ ] Decidir si `IniciarSesion` devuelve `usuario.nombre_usuario` en vez del parámetro recibido
