@@ -12,3 +12,6 @@ class CredencialesInvalidas(Exception):
     def __init__(self):
         super().__init__("USUARIO O CONTRASEÑA INCORRECTOS")
 
+class DemasiadosIntentos(Exception):
+    def __init__(self):
+        super().__init__("DEMASIDOS INTENTOS")
