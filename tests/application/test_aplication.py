@@ -7,6 +7,7 @@ from application.exceptions import CredencialesInvalidas
 from tests.application.fakes import HasheadorFalso
 from tests.application.fakes import LimitadorFalso
 from application.exceptions import DemasiadosIntentos
+from tests.application.fakes import RelojFalso
 
 def crear_usuario(id=None, nombre_usuario="papa", password_hash="hash-de-prueba"):
     return Usuario(id=id, nombre_usuario=nombre_usuario, password_hash=password_hash)
@@ -16,8 +17,12 @@ def repo():
     return InMemoryUsuarioRepository()
 
 @pytest.fixture
-def limitador():
-    return LimitadorFalso(limite=3)
+def reloj():
+    return RelojFalso()
+
+@pytest.fixture
+def limitador(reloj):
+    return LimitadorFalso(limite=3, espera=900, reloj=reloj)
 
 @pytest.fixture
 def hasheador():
@@ -78,6 +83,25 @@ def test_iniciar_sesion_con_fallos_de_una_ip_no_bloquea_a_otra_ip(iniciar_sesion
         with pytest.raises(CredencialesInvalidas):
             iniciar_sesion.ejecutar("papa", "mala", "10.0.0.1")
 
+        with pytest.raises(DemasiadosIntentos):
+            iniciar_sesion.ejecutar("papa", "clave123", "10.0.0.1")
     assert iniciar_sesion.ejecutar("papa", "clave123", "10.0.0.2") == "papa"
 
+def test_iniciar_sesion_pasado_el_tiempo_de_espera_permite_volver_a_intentar(iniciar_sesion, reloj):
+    for _ in range(3):
+        with pytest.raises(CredencialesInvalidas):
+            iniciar_sesion.ejecutar("papa", "mala", "127.0.0.1")
 
+    reloj.avanzar(900)
+
+    assert iniciar_sesion.ejecutar("papa", "clave123", "127.0.0.1") == "papa"
+
+def test_iniciar_sesion_antes_de_cumplirse_el_tiempo_de_espera_sigue_bloqueada(iniciar_sesion, reloj):
+    for _ in range(3):
+        with pytest.raises(CredencialesInvalidas):
+            iniciar_sesion.ejecutar("papa", "mala", "127.0.0.1")
+
+    reloj.avanzar(899)
+
+    with pytest.raises(DemasiadosIntentos):
+        iniciar_sesion.ejecutar("papa", "clave123", "127.0.0.1")
