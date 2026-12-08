@@ -1,5 +1,4 @@
 import os
-from datetime import date, datetime, time
 from dotenv import load_dotenv
 from pydantic import BaseModel
 from application.dto.solicitud_dto import SolicitudDTO
@@ -24,6 +23,13 @@ from presentation.configuration import DURACION_SESION_SEGUNDOS
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi import Cookie
 from itsdangerous import BadSignature
+from time import monotonic
+from functools import lru_cache
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from application.exceptions import DemasiadosIntentos
+from infrastructure.security.limitador_intentos_en_memoria import LimitadorIntentosEnMemoria
+from datetime import date, datetime, time
+
 
 load_dotenv()
 
@@ -97,6 +103,10 @@ def obtener_repo_usuario():
 
 def obtener_hasheador():
     return Argon2Hasheador()
+
+@lru_cache
+def obtener_limitador():
+    return LimitadorIntentosEnMemoria(limite=5, espera=900, reloj=monotonic)
 
 def obtener_serializador():
     return URLSafeTimedSerializer(os.getenv("CLAVE_SECRETA"))
@@ -219,17 +229,23 @@ def mostrar_citas_hoy(repo=Depends(obtener_repo_servicios)):
 @app.post("/login")
 def login(
     entrada: LoginEntrada,
+    request: Request,
     response: Response,
     repo=Depends(obtener_repo_usuario),
     hasheador=Depends(obtener_hasheador),
+    limitador=Depends(obtener_limitador),
     serializador=Depends(obtener_serializador),
     cookie_segura=Depends(obtener_cookie_segura),
 ):
     try:
-        nombre = IniciarSesion(repo, hasheador).ejecutar(entrada.nombre_usuario, entrada.password)
+        nombre = IniciarSesion(repo, hasheador, limitador).ejecutar(
+            entrada.nombre_usuario, entrada.password, request.client.host
+        )
     except CredencialesInvalidas:
         raise HTTPException(status_code=401, detail="Credenciales Invalidas")
-    response.set_cookie(key="session", value=serializador.dumps(nombre),httponly=True,max_age=DURACION_SESION_SEGUNDOS,samesite="strict", secure=cookie_segura,)
+    except DemasiadosIntentos as error:
+       raise HTTPException(status_code=429, detail=str(error))
+    response.set_cookie(key="session", value=serializador.dumps(nombre), httponly=True, max_age=DURACION_SESION_SEGUNDOS, samesite="strict", secure=cookie_segura)   # sin cambios
     return {"nombre_usuario": nombre}
 
 @app.post("/logout")

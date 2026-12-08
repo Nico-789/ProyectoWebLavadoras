@@ -14,4 +14,4 @@ class CredencialesInvalidas(Exception):
 
 class DemasiadosIntentos(Exception):
     def __init__(self):
-        super().__init__("DEMASIDOS INTENTOS")
+        super().__init__("DEMASIADOS INTENTOS")

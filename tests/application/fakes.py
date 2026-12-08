@@ -11,10 +11,13 @@ class HasheadorFalso(HasheadorPassword):
 
 class RelojFalso:
     def __init__(self):
-        self.ahora = 0
+        self.segundos = 0
 
+    def __call__(self):
+        return self.segundos
+    
     def avanzar(self, segundos):
-        self.ahora += segundos
+        self.segundos += segundos
 
 
 class LimitadorFalso(LimitadorIntentos):
@@ -28,7 +31,7 @@ class LimitadorFalso(LimitadorIntentos):
     def esta_bloqueada(self, clave):
         if self.fallos.get(clave, 0) < self.limite:
             return False
-        if self.reloj.ahora - self.bloqueado_desde[clave] >= self.espera:
+        if self.reloj() - self.bloqueado_desde[clave] >= self.espera:
             self.reiniciar(clave)
             return False
         return True
@@ -36,7 +39,7 @@ class LimitadorFalso(LimitadorIntentos):
     def registrar_fallo(self, clave):
         self.fallos[clave] = self.fallos.get(clave, 0) + 1
         if self.fallos[clave] == self.limite:
-            self.bloqueado_desde[clave] = self.reloj.ahora
+            self.bloqueado_desde[clave] = self.reloj()
 
     def reiniciar(self, clave):
         self.fallos.pop(clave, None)

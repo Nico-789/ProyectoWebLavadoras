@@ -96,12 +96,12 @@ def test_iniciar_sesion_pasado_el_tiempo_de_espera_permite_volver_a_intentar(ini
 
     assert iniciar_sesion.ejecutar("papa", "clave123", "127.0.0.1") == "papa"
 
-def test_iniciar_sesion_antes_de_cumplirse_el_tiempo_de_espera_sigue_bloqueada(iniciar_sesion, reloj):
+def test_iniciar_sesion_con_fallos_de_una_ip_no_bloquea_a_otra_ip(iniciar_sesion):
     for _ in range(3):
         with pytest.raises(CredencialesInvalidas):
-            iniciar_sesion.ejecutar("papa", "mala", "127.0.0.1")
-
-    reloj.avanzar(899)
+            iniciar_sesion.ejecutar("papa", "mala", "10.0.0.1")
 
     with pytest.raises(DemasiadosIntentos):
-        iniciar_sesion.ejecutar("papa", "clave123", "127.0.0.1")
+        iniciar_sesion.ejecutar("papa", "clave123", "10.0.0.1")
+
+    assert iniciar_sesion.ejecutar("papa", "clave123", "10.0.0.2") == "papa"

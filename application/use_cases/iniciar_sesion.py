@@ -12,7 +12,7 @@ class IniciarSesion:
 
     def ejecutar(self, nombre_usuario, password, clave):
         if self.limitador.esta_bloqueada(clave):
-            raise DemasiadosIntentos()
+           raise DemasiadosIntentos()
 
         usuario = self.usuario_repository.obtener_por_nombre(nombre_usuario)
         if not usuario or not self.hasheador.verificar(password, usuario.password_hash):
