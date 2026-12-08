@@ -57,7 +57,16 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [x] **#5** Caso de uso `CrearUsuario` (devuelve el `nombre_usuario`; contraseña vacía lanza `ValueError`) con su test del caso feliz
 - [x] **#5** Script `scripts/crear_usuario_papa.py` que crea el usuario de tu papá: lee la cadena de conexión (`DB_CONNECTION_STRING`) y la contraseña (`USUARIO_PAPA_PASSWORD`) de variables de entorno, así la contraseña no queda en el código ni en Git. Termina con `sys.exit(1)` si falta alguna variable o si `CrearUsuario` lanza `ValueError`. Usa `Argon2Hasheador` y `SqlServerUsuarioRepository`. Se ejecuta desde la raíz con `python -m scripts.crear_usuario_papa`, con las variables definidas en la terminal (Python no lee el `.env` solo). Ya se corrió contra `LavadorasDB`
 - [x] **#6** Sesión con cookie firmada en la API (solo el `nombre_usuario` adentro): `POST /login` fija la cookie con vencimiento, `POST /logout` la elimina, la clave secreta de la sesión vive en `.env`, y hay tests de cookie al entrar bien y nada al entrar mal. Comprobado con la API corriendo: la cookie aparece al iniciar sesión y desaparece al cerrarla
-- [x] Mutation testing manual aplicado a `Usuario`, `InMemoryUsuarioRepository`, `Argon2Hasheador`, `IniciarSesion` y al repositorio SQL
+- [x] Mutation testing manual aplicado a `Usuario`, `InMemoryUsuarioRepository`, `Argon2Hasheador`, `IniciarSesion`, `LimitadorIntentosEnMemoria` y al repositorio SQL
+- [x] **#8** Límite de intentos de login por IP (en memoria, un solo worker):
+  - [x] Interfaz `LimitadorIntentos` en `application/interfaces/` (`esta_bloqueada`, `registrar_fallo`, `reiniciar`) y excepción `DemasiadosIntentos`
+  - [x] `IniciarSesion` recibe el limitador y una `clave` (la IP): revisa el bloqueo antes de verificar la contraseña, registra el fallo y reinicia el contador con un login correcto
+  - [x] `LimitadorIntentosEnMemoria` en `infrastructure/security/`, con `limite`, `espera` y reloj inyectado (un callable; en producción `time.monotonic`)
+  - [x] `POST /login` pasa `request.client.host` como clave y responde 429 al estar bloqueado; `obtener_limitador` con `lru_cache` devuelve siempre la misma instancia (5 intentos, 900 s de espera)
+  - [x] Tests: `LimitadorFalso` y `RelojFalso` en `tests/application/fakes.py` (bloqueo, reinicio, aislamiento por IP, espera de 899 y 900 s), 5 pruebas de la clase real y 3 de la API (200, 401 y 429) en `test_login_api.py`
+  - [x] Mutaciones manuales: quitar el bloqueo, quitar el reinicio, `>=` por `>` y quitar el `except DemasiadosIntentos`
+  - [x] Comprobado a mano con la API corriendo: el sexto intento devuelve 429
+
 ## Tarea 7: Proteger endpoints del panel 
 
 - [x] Dependencia `exigir_sesion`: lee la cookie `session`, verifica firma y vigencia (`max_age`) y responde 401 si falta, es inválida o venció.
@@ -84,7 +93,6 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ## ⏳ Tareas Pendientes
 
 ### 🔐 Login para tu papá (lo que falta)
-- [ ] **#8** Límite de intentos de login, para frenar adivinar contraseñas
 - [ ] Opcional: igualar el tiempo de respuesta entre usuario inexistente y contraseña mala (hoy el primero responde más rápido porque no calcula ningún hash)
 - [ ] Decidir si `IniciarSesion` devuelve `usuario.nombre_usuario` en vez del parámetro recibido
 - [ ] Limpieza del login: renombrar `tests/application/test_aplication.py` a `test_iniciar_sesion.py`, borrar el import de `Usuario` sin usar en `iniciar_sesion.py`, guardar `scripts/crear_tabla_usuario.sql` en el repo y crear `requirements.txt` (con `argon2-cffi`)
@@ -138,6 +146,9 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - `SqlServerUsuarioRepository` traduce cualquier `IntegrityError` a "Ya existe un usuario con ese nombre". Hoy el único motivo posible es el `UNIQUE`, pero si apareciera otra restricción el mensaje sería engañoso.
 - Un `UPDATE` sobre un id que no existe no falla ni crea nada en SQL Server; el repositorio en memoria lo crearía.
 - `scripts/crear_usuario_papa.py` solo atrapa `ValueError`: si la base no responde o la tabla `Usuario` no existe, el error de `pyodbc` sale sin capturar. El script no tiene pruebas automáticas.
+- El límite de intentos cuenta por IP: detrás de un proxy inverso `request.client.host` sería siempre la IP del proxy y bloquearía a todos.
+- El contador del limitador vive en memoria: se pierde al reiniciar y solo funciona con un único worker de uvicorn. `_fallos` crece con cada IP distinta que falla.
+- El límite (5) y la espera (900 s) están escritos a mano en `obtener_limitador`; podrían salir de `presentation/configuration.py`.
 
 ---
 
@@ -145,7 +156,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 
 ```
 Tests: todos pasando
-Login para tu papá: 6 de 8 puntos completos
+Login para tu papá: 8 de 8 puntos completos
 Formulario cliente: 0 de 6 puntos
 ```
 
