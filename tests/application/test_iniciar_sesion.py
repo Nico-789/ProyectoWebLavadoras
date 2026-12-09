@@ -62,7 +62,7 @@ def test_iniciar_sesion_tras_n_fallos_seguidos_lanza_demasiados_intentos(iniciar
         with pytest.raises(CredencialesInvalidas):
             iniciar_sesion.ejecutar("papa", "mala", "127.0.0.1")
 
-    with pytest.raises(DemasiadosIntentos, match="DEMASIDOS INTENTOS"):
+    with pytest.raises(DemasiadosIntentos, match="DEMASIADOS INTENTOS"):
         iniciar_sesion.ejecutar("papa", "clave123", "127.0.0.1")
 
 def test_iniciar_sesion_con_login_correcto_reinicia_el_contador_de_fallos(iniciar_sesion):
