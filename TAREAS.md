@@ -91,12 +91,6 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ---
 
 ## ⏳ Tareas Pendientes
-
-### 🔐 Login para tu papá (lo que falta)
-- [ ] Opcional: igualar el tiempo de respuesta entre usuario inexistente y contraseña mala (hoy el primero responde más rápido porque no calcula ningún hash)
-- [ ] Decidir si `IniciarSesion` devuelve `usuario.nombre_usuario` en vez del parámetro recibido
-- [ ] Limpieza del login: renombrar `tests/application/test_aplication.py` a `test_iniciar_sesion.py`, borrar el import de `Usuario` sin usar en `iniciar_sesion.py`, guardar `scripts/crear_tabla_usuario.sql` en el repo y crear `requirements.txt` (con `argon2-cffi`)
-
 ### 📝 Formulario del cliente
 - [ ] **#1** Datos del cliente en la solicitud (hoy no se guarda quién la envía):
   - [ ] Agregar `nombre_cliente` y `telefono_cliente` a la entidad `Solicitud`, a `SolicitudDTO` y a `CrearSolicitud`
@@ -118,16 +112,17 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - Que el horario permitido (6 am a 4 pm) quede validado en el formulario (ver también la regla de negocio en los pendientes menores)
 
 ### 🧹 Pendientes menores
-- [ ] Escribir `README.md` (qué hace el proyecto, cómo correr `pytest`, cómo levantar la API con `uvicorn presentation.api.main:app --reload`, estructura de carpetas)
-- [ ] Poner descripción y topics al repositorio de GitHub
-- [ ] Hacer público el repositorio (hoy es privado): antes, confirmar que `.env` nunca entró al historial (`git log --all --oneline -- .env` debe salir vacío)
-- [ ] Renombrar el test `test_eliminar_borra_la_solicitud_y_devuelve_true` del repositorio de Servicio a `..._borra_el_servicio_...`
-- [ ] Renombrar el parámetro `solicitud` a `servicio` en `guardar` de `ServicioRepository` y de `InMemoryServicioRepository`
-- [ ] Devolver las anotaciones de tipo en las firmas de los repositorios SQL
-- [ ] Limpiar imports sin usar en los casos de uso (`ListarSolicitudes`, `CrearSolicitud`)
-- [ ] Separar los tests de integración (necesitan SQL Server encendido) de los unitarios, para poder correrlos por separado
-- [ ] Notificar al cliente cuando el servicio pasa a PROXIMO_A_INICIAR (efecto de infraestructura, fuera del dominio)
-- [ ] Implementar la regla de negocio de agendar solo entre las 6 am y las 4 pm (hoy nada la valida)
+-[x] Escribir `README.md`: qué hace, tecnologías, estructura por capas, instalación, base de datos, variables de entorno, crear el usuario del panel, API, pruebas, endpoints (públicos y con sesión) y decisiones de diseño. Integra el contenido del README viejo que se había borrado en `f21f9b0`
+- [ ] Poner descripción y topics al repositorio de GitHub (ya redactados)
+- [ ] Hacer público el repositorio (hoy es privado):
+  - [x] Confirmar que `.env` nunca entró al historial
+  - [x] Buscar secretos en el historial con `findstr`: solo aparecen las cadenas de conexión del README viejo, sin contraseña (`Trusted_Connection`)
+  - [ ] Generar una `CLAVE_SECRETA` nueva (la anterior quedó expuesta en una captura)
+  - [ ] Agregar `.env.example` y completar `requirements.txt` con versiones fijadas
+  - [ ] Probar en un clon nuevo siguiendo solo el README
+  - [ ] Elegir licencia
+  - [ ] Tras publicar: activar secret scanning, push protection y Dependabot alerts
+- [ ] Mover el nombre de usuario de `scripts/crear_usuario_papa.py` a una variable de entorno (`USUARIO_PAPA_NOMBRE`); hoy el nombre real queda público en el código y en el historial
 
 ### 🔭 Siguientes pasos posibles
 - [ ] Probar la API de punta a punta contra SQL Server real (hoy sus tests usan repositorios en memoria)
@@ -149,6 +144,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - El límite de intentos cuenta por IP: detrás de un proxy inverso `request.client.host` sería siempre la IP del proxy y bloquearía a todos.
 - El contador del limitador vive en memoria: se pierde al reiniciar y solo funciona con un único worker de uvicorn. `_fallos` crece con cada IP distinta que falla.
 - El límite (5) y la espera (900 s) están escritos a mano en `obtener_limitador`; podrían salir de `presentation/configuration.py`.
+- `IniciarSesion` devuelve el nombre escrito por quien inicia sesión, no el guardado en la base. Hoy no afecta (la cookie no se usa para autorizar por nombre), pero si se usara, habría que normalizar mayúsculas.
 
 ---
 
