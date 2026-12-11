@@ -10,6 +10,7 @@ El cliente envía una **solicitud** de reparación. El negocio la revisa y puede
 
 - Solicitud: `ENVIADA → EN_REVISION → RECHAZADA | CONVERTIDA_EN_SERVICIO`
 - Servicio: `PENDIENTE → PROXIMO_A_INICIAR → EN_CURSO → FINALIZADO`
+- Horario de agendamiento: la hora de inicio de una solicitud debe estar entre las 7:00 y las 15:00, ambas incluidas. El servicio dura 60 minutos, así que termina a las 16:00 como máximo. Fuera de ese rango, la entidad lanza un error.
 
 Las transiciones inválidas (por ejemplo, iniciar un servicio que sigue pendiente) lanzan un error que la API traduce a `409 Conflict`.
 
@@ -131,6 +132,7 @@ Errores: `401` si las credenciales son incorrectas o falta la sesión, `404` si 
 
 - **Ids generados por la base.** Las entidades nacen con `id=None` y SQL Server los asigna con `IDENTITY`. Los repositorios en memoria imitan ese comportamiento, incluido el `UNIQUE` de `nombre_usuario`.
 - **Fecha de solicitud del lado del servidor.** El cliente no manda cuándo se hizo la solicitud; la API la fija al crearla.
+- **Horario validado en la entidad.** `Solicitud` rechaza en su constructor una `hora_inicial` fuera de 7:00-15:00, sin importar quién la cree. La regla se prueba en los bordes (6:59 y 15:01).
 - **Sin criptografía propia.** El hasheo usa Argon2 detrás de la interfaz `HasheadorPassword`, y la cookie se firma con `itsdangerous`.
 - **Mensaje de error genérico en el login.** Un usuario inexistente y una contraseña incorrecta reciben la misma respuesta, para no revelar qué usuarios existen.
 - **Pruebas de mutación manuales.** Después de escribir cada prueba se altera el código a propósito para comprobar que la prueba falla cuando debe.

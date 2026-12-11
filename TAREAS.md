@@ -107,12 +107,20 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [ ] **#5** Aviso de datos personales en el formulario, diciendo para qué se usan el nombre y el teléfono
 - [ ] **#6** Tests: el formulario envía bien, rechaza datos inválidos y la solicitud queda guardada
 
+### 🕖 Horario de agendamiento
+- [x] `Solicitud` rechaza con `ValueError` una `hora_inicial` fuera de 7:00-15:00 (tests de 6:59 y 15:01)
+- [ ] Tests de los bordes que aceptan: 7:00 y 15:00 (parametrizado)
+- [ ] `POST /solicitudes`: traducir ese `ValueError` a `422` con el mensaje, y test en la API
+- [ ] Quitar `hora_final` del DTO y calcularla (`hora_inicial` + 60 min)
+- [ ] `hora_solicitada` y `fecha_solicitada` no deberían venir del DTO: las genera el sistema (revisar en qué quedó; el README ya lo afirma)
+- [ ] Validar el horario también en el formulario, solo como ayuda visual
+
 ### 🧭 Decisiones pendientes
 - Cómo se llena el electrodoméstico y el tipo de servicio: hoy son dos ids sueltos sin tablas que los definan; el formulario necesita una lista fija o esas tablas
-- Que el horario permitido (6 am a 4 pm) quede validado en el formulario (ver también la regla de negocio en los pendientes menores)
+- ~~Horario permitido~~: **resuelto en la entidad** (`hora_inicial` entre 7:00 y 15:00, ambos incluidos; el servicio dura 60 min y termina a las 16:00 como máximo). Falta el manejo del error en la API (ver "Horario de agendamiento")
 
 ### 🧹 Pendientes menores
--[x] Escribir `README.md`: qué hace, tecnologías, estructura por capas, instalación, base de datos, variables de entorno, crear el usuario del panel, API, pruebas, endpoints (públicos y con sesión) y decisiones de diseño. Integra el contenido del README viejo que se había borrado en `f21f9b0`
+- [x] Escribir `README.md`: qué hace, tecnologías, estructura por capas, instalación, base de datos, variables de entorno, crear el usuario del panel, API, pruebas, endpoints (públicos y con sesión) y decisiones de diseño. Integra el contenido del README viejo que se había borrado en `f21f9b0`
 - [ ] Poner descripción y topics al repositorio de GitHub (ya redactados)
 - [ ] Hacer público el repositorio (hoy es privado):
   - [x] Confirmar que `.env` nunca entró al historial
@@ -127,7 +135,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ### 🔭 Siguientes pasos posibles
 - [ ] Probar la API de punta a punta contra SQL Server real (hoy sus tests usan repositorios en memoria)
 - [ ] Endpoints de consulta que faltan: `GET /solicitudes/{id}`, `GET /servicios/{id}`, filtro por estado
-- [ ] Tablas y llaves foráneas de `Electrodomestico` y `TipoServicio` (hoy los ids no se validan)
+- [ ] Decidir enum o tablas con llave foránea: `Electrodomestico.tipo` y el tipo de servicio (recomendación: enums mientras sean solo un nombre). `id_electrodomestico` sí debe ser llave foránea a los electrodomésticos del cliente
 
 ---
 
@@ -145,6 +153,8 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - El contador del limitador vive en memoria: se pierde al reiniciar y solo funciona con un único worker de uvicorn. `_fallos` crece con cada IP distinta que falla.
 - El límite (5) y la espera (900 s) están escritos a mano en `obtener_limitador`; podrían salir de `presentation/configuration.py`.
 - `IniciarSesion` devuelve el nombre escrito por quien inicia sesión, no el guardado en la base. Hoy no afecta (la cookie no se usa para autorizar por nombre), pero si se usara, habría que normalizar mayúsculas.
+- `Solicitud` tiene atributos públicos: `solicitud.hora_inicial = ...` se salta la validación del horario. Valorar propiedades o inmutabilidad.
+- `Servicio.duracion_estimada` está fijo en 60 y el horario depende de ese número. Si la duración pasa a depender del tipo de servicio, el límite de las 15:00 deja de ser fijo.
 
 ---
 

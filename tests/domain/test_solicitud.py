@@ -94,8 +94,8 @@ def test_solicitud_con_hora_inicial_antes_de_las_7_lanza_value_error(datos_solic
     with pytest.raises(ValueError, match="solo se puede agendar entre las 7 am y las 3 pm"):
         Solicitud(**datos_solicitud_valida)
 
-def test_solicitud_con_hora_final_despues_de_las_3_lanza_value_error(datos_solicitud_valida):
-    datos_solicitud_valida["hora_final"] = time(15, 1)
+def test_solicitud_con_hora_inicial_despues_de_las_3_lanza_value_error(datos_solicitud_valida):
+    datos_solicitud_valida["hora_inicial"] = time(15, 1)
 
     with pytest.raises(ValueError, match="solo se puede agendar entre las 7 am y las 3 pm"):
-            Solicitud(**datos_solicitud_valida)
+        Solicitud(**datos_solicitud_valida)
