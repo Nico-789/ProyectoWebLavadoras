@@ -19,6 +19,20 @@ def solicitud():
     )
     return solicitud
 
+@pytest.fixture
+def datos_solicitud_valida():
+    return {
+        "id": 1,
+        "id_electrodomestico": 1,
+        "id_tipo_servicio": 1,
+        "problema": "No centrifuga",
+        "fecha_solicitada": date.today(),
+        "hora_solicitada": time(10, 0),
+        "fecha": date.today(),
+        "hora_inicial": time(8, 0),
+        "hora_final": time(9, 0),
+    }
+
 
 def test_solicitud_se_crea_como_enviada(solicitud):
     assert solicitud.estado == EstadoSolicitud.ENVIADA
@@ -74,3 +88,14 @@ def test_convertir_en_servicio_retorna_self(solicitud):
     assert resutado is not None
     assert resutado is solicitud
 
+def test_solicitud_con_hora_inicial_antes_de_las_7_lanza_value_error(datos_solicitud_valida):
+    datos_solicitud_valida["hora_inicial"] = time(6, 59)
+
+    with pytest.raises(ValueError, match="solo se puede agendar entre las 7 am y las 3 pm"):
+        Solicitud(**datos_solicitud_valida)
+
+def test_solicitud_con_hora_final_despues_de_las_3_lanza_value_error(datos_solicitud_valida):
+    datos_solicitud_valida["hora_final"] = time(15, 1)
+
+    with pytest.raises(ValueError, match="solo se puede agendar entre las 7 am y las 3 pm"):
+            Solicitud(**datos_solicitud_valida)
