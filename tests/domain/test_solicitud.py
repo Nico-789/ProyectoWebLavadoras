@@ -99,3 +99,12 @@ def test_solicitud_con_hora_inicial_despues_de_las_3_lanza_value_error(datos_sol
 
     with pytest.raises(ValueError, match="solo se puede agendar entre las 7 am y las 3 pm"):
         Solicitud(**datos_solicitud_valida)
+
+@pytest.mark.parametrize("hora_inicial", [time(7, 0), time(15, 0)], ids=["hora_7_en_punto","hora_15_en_punto"])
+def test_solicitud_con_hora_inicial_en_el_borde_del_horario_se_crea(datos_solicitud_valida, hora_inicial):
+    datos_solicitud_valida["hora_inicial"] = hora_inicial
+    res=Solicitud(**datos_solicitud_valida)
+    assert hora_inicial == res.hora_inicial
+
+
+    
