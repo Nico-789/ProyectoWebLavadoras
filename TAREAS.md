@@ -40,7 +40,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ### API REST (Fase 5)
 - [x] **#5** API con FastAPI en `presentation/api/main.py`, con inyección de dependencias (`Depends`) y tests con `TestClient` usando repositorios en memoria (`tests/presentation/api/test_api_solicitudes.py`):
   - [x] `GET /health`
-  - [x] `GET /solicitudes` y `POST /solicitudes` (201, la base asigna el id, la fecha y hora de solicitud las pone el servidor)
+  - [x] `GET /solicitudes` y `POST /solicitudes` (201, la base asigna el id, la fecha y hora de solicitud las pone el servidor; 422 si la hora de inicio está fuera de 7:00-15:00)
   - [x] `POST /solicitudes/{id}/rechazar` (404 si no existe, 409 si la transición no es válida)
   - [x] `POST /solicitudes/{id}/convertir` (201, devuelve el servicio creado)
   - [x] `POST /servicios/{id}/proximo-a-iniciar`, `/iniciar` y `/finalizar` (404 y 409)
@@ -108,16 +108,17 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [ ] **#6** Tests: el formulario envía bien, rechaza datos inválidos y la solicitud queda guardada
 
 ### 🕖 Horario de agendamiento
-- [x] `Solicitud` rechaza con `ValueError` una `hora_inicial` fuera de 7:00-15:00 (tests de 6:59 y 15:01)
-- [ ] Tests de los bordes que aceptan: 7:00 y 15:00 (parametrizado)
-- [ ] `POST /solicitudes`: traducir ese `ValueError` a `422` con el mensaje, y test en la API
-- [ ] Quitar `hora_final` del DTO y calcularla (`hora_inicial` + 60 min)
-- [ ] `hora_solicitada` y `fecha_solicitada` no deberían venir del DTO: las genera el sistema (revisar en qué quedó; el README ya lo afirma)
+- [x] `Solicitud` rechaza con `ValueError` una `hora_inicial` fuera de 7:00-15:00, ambos bordes incluidos (tests de 6:59 y 15:01)
+- [x] Tests de los bordes que aceptan: 7:00 y 15:00 (parametrizado, verificado con mutación de cada `<=` por `<`)
+- [x] `POST /solicitudes` traduce ese `ValueError` a `422` con el mensaje del horario, con test en la API (hora 6:59)
+- [x] `fecha_solicitada` y `hora_solicitada` las pone el servidor en `POST /solicitudes` (`datetime.now()`), no vienen del cliente
+- [ ] Revisar `LavadorasDB`: si hay solicitudes de prueba con `hora_inicial` fuera de 7:00-15:00, leerlas lanza el `ValueError` (`GET /solicitudes` y `convertir` fallarían)
+- [ ] Quitar `hora_final` de `SolicitudEntrada` y del DTO, y calcularla (`hora_inicial` + 60 min)
 - [ ] Validar el horario también en el formulario, solo como ayuda visual
 
 ### 🧭 Decisiones pendientes
 - Cómo se llena el electrodoméstico y el tipo de servicio: hoy son dos ids sueltos sin tablas que los definan; el formulario necesita una lista fija o esas tablas
-- ~~Horario permitido~~: **resuelto en la entidad** (`hora_inicial` entre 7:00 y 15:00, ambos incluidos; el servicio dura 60 min y termina a las 16:00 como máximo). Falta el manejo del error en la API (ver "Horario de agendamiento")
+- ~~Horario permitido~~: **resuelto** (`hora_inicial` entre 7:00 y 15:00, ambos incluidos; el servicio dura 60 min y termina a las 16:00 como máximo). Se valida en la entidad y la API responde `422` (ver "Horario de agendamiento")
 
 ### 🧹 Pendientes menores
 - [x] Escribir `README.md`: qué hace, tecnologías, estructura por capas, instalación, base de datos, variables de entorno, crear el usuario del panel, API, pruebas, endpoints (públicos y con sesión) y decisiones de diseño. Integra el contenido del README viejo que se había borrado en `f21f9b0`
@@ -155,6 +156,9 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - `IniciarSesion` devuelve el nombre escrito por quien inicia sesión, no el guardado en la base. Hoy no afecta (la cookie no se usa para autorizar por nombre), pero si se usara, habría que normalizar mayúsculas.
 - `Solicitud` tiene atributos públicos: `solicitud.hora_inicial = ...` se salta la validación del horario. Valorar propiedades o inmutabilidad.
 - `Servicio.duracion_estimada` está fijo en 60 y el horario depende de ese número. Si la duración pasa a depender del tipo de servicio, el límite de las 15:00 deja de ser fijo.
+- `POST /solicitudes` traduce cualquier `ValueError` de `CrearSolicitud` a `422`, no solo el del horario. Hoy es el único posible; si aparecen más validaciones, valorar una excepción propia (por ejemplo `HorarioNoPermitido`, heredando de `ValueError`).
+- El constructor de `Solicitud` también se ejecuta al leer filas de SQL Server (`_fila_a_solicitud`): una fila guardada con una hora fuera de horario haría fallar la lectura.
+- `hora_final` sigue llegando del cliente y puede ser incoherente con `hora_inicial` (por ejemplo, terminar antes de empezar).
 
 ---
 

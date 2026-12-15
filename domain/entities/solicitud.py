@@ -3,7 +3,7 @@ from datetime import date, time
 
 class Solicitud:
     def __init__(self,id,id_electrodomestico,id_tipo_servicio,problema,fecha_solicitada,hora_solicitada,fecha,hora_inicial,hora_final,estado=EstadoSolicitud.ENVIADA):
-        if not (time(7, 0) <= hora_inicial < time(15, 0)):
+        if not (time(7, 0) <= hora_inicial <= time(15, 0)):
             raise ValueError("horario de agendamiento no permitido, solo se puede agendar entre las 7 am y las 3 pm")
         self.id=id
         self.id_electrodomestico=id_electrodomestico

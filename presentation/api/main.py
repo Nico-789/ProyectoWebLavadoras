@@ -170,7 +170,10 @@ def crear_solicitud(entrada: SolicitudEntrada, repo=Depends(obtener_repo_solicit
         hora_inicial=entrada.hora_inicial,
         hora_final=entrada.hora_final,
     )
-    solicitud = CrearSolicitud(repo).ejecutar(dto)
+    try:
+        solicitud = CrearSolicitud(repo).ejecutar(dto)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
     return a_respuesta(solicitud)
 
 @app.post("/solicitudes/{solicitud_id}/rechazar", response_model=SolicitudRespuesta, dependencies=[Depends(exigir_sesion)])

@@ -206,3 +206,17 @@ def test_mostrar_citas_hoy_devuelve_solo_los_servicios_de_hoy(client, repo_servi
     assert respuesta.status_code == 200
     assert len(respuesta.json()) == 1
     assert respuesta.json()[0]["problema"] == "Hoy"
+
+def test_crear_solicitud_con_hora_inicial_fuera_de_horario_devuelve_422(client,repo):
+    cuerpo = {
+        "id_electrodomestico": 1,
+        "id_tipo_servicio": 1,
+        "problema": "No centrifuga",
+        "fecha": "2026-11-20",
+        "hora_inicial": "06:59:00",
+        "hora_final": "09:00:00",
+    }
+
+    respuesta = client.post("/solicitudes", json=cuerpo)
+    assert respuesta.status_code == 422
+    assert "solo se puede agendar entre las 7 am y las 3 pm" in respuesta.json()["detail"]
