@@ -19,7 +19,6 @@ def test_crear_solicitud_guarda_y_devuelve_la_solicitud(repo):
         hora_solicitada=time(8,0),
         fecha=date.today(),
         hora_inicial=time(8, 0),
-        hora_final=time(9, 0),
     )
     caso_uso=CrearSolicitud(repo)
     resultado=caso_uso.ejecutar(dto)

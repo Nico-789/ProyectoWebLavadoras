@@ -14,8 +14,7 @@ def solicitud():
         fecha_solicitada=date.today(),
         hora_solicitada=time(10, 0),
         fecha=date.today(),
-        hora_inicial=time(8, 0),
-        hora_final=time(9, 0),
+        hora_inicial=time(8, 0)
     )
     return solicitud
 
@@ -30,7 +29,6 @@ def datos_solicitud_valida():
         "hora_solicitada": time(10, 0),
         "fecha": date.today(),
         "hora_inicial": time(8, 0),
-        "hora_final": time(9, 0),
     }
 
 
@@ -105,6 +103,11 @@ def test_solicitud_con_hora_inicial_en_el_borde_del_horario_se_crea(datos_solici
     datos_solicitud_valida["hora_inicial"] = hora_inicial
     res=Solicitud(**datos_solicitud_valida)
     assert hora_inicial == res.hora_inicial
+
+def test_solicitud_sin_hora_final_calcula_hora_final_sumando_60_minutos(datos_solicitud_valida):
+    solicitud_creada = Solicitud(**datos_solicitud_valida)
+
+    assert solicitud_creada.hora_final == time(9, 0)
 
 
     

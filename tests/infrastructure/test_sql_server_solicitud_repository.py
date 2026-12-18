@@ -20,8 +20,7 @@ def crear_solicitud(id=None, problema="No centrifuga", estado=EstadoSolicitud.EN
         fecha_solicitada=date.today(),
         hora_solicitada=hora_solicitada,
         fecha=date.today(),
-        hora_inicial=time(8, 0),
-        hora_final=time(9, 0),
+        hora_inicial=time(8, 0),    
         estado=estado,
     )
 

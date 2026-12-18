@@ -16,8 +16,7 @@ class CrearSolicitud:
               fecha_solicitada=dto.fecha_solicitada,
               hora_solicitada=dto.hora_solicitada,
               fecha=dto.fecha,
-              hora_inicial=dto.hora_inicial,
-              hora_final=dto.hora_final
+              hora_inicial=dto.hora_inicial
           )
           self.solicitud_repository.guardar(solicitud)
           return solicitud

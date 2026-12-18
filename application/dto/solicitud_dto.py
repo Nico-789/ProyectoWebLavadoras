@@ -11,6 +11,5 @@ class SolicitudDTO:
       hora_solicitada: time 
       fecha: date
       hora_inicial:time
-      hora_final:time
       
 

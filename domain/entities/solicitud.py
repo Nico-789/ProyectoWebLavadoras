@@ -1,8 +1,9 @@
 from domain.enum.estadosolicitud import EstadoSolicitud
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 
 class Solicitud:
-    def __init__(self,id,id_electrodomestico,id_tipo_servicio,problema,fecha_solicitada,hora_solicitada,fecha,hora_inicial,hora_final,estado=EstadoSolicitud.ENVIADA):
+    DURACION_ESTIMADA_MINUTOS = 60
+    def __init__(self,id,id_electrodomestico,id_tipo_servicio,problema,fecha_solicitada,hora_solicitada,fecha,hora_inicial,estado=EstadoSolicitud.ENVIADA):
         if not (time(7, 0) <= hora_inicial <= time(15, 0)):
             raise ValueError("horario de agendamiento no permitido, solo se puede agendar entre las 7 am y las 3 pm")
         self.id=id
@@ -13,7 +14,7 @@ class Solicitud:
         self.hora_solicitada=hora_solicitada
         self.fecha=fecha
         self.hora_inicial=hora_inicial
-        self.hora_final=hora_final
+        self.hora_final = (datetime.combine(date.min, hora_inicial) + timedelta(minutes=self.DURACION_ESTIMADA_MINUTOS)).time()
         self.estado = estado
 
     def poner_en_revision(self):

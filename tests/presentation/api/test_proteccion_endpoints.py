@@ -88,7 +88,6 @@ def test_crear_solicitud_sin_sesion_responde_201(cliente_sin_sesion):
         "problema": "No centrifuga",
         "fecha": "2026-11-20",
         "hora_inicial": "08:00:00",
-        "hora_final": "09:00:00",
     }
 
     respuesta = cliente_sin_sesion.post("/solicitudes", json=cuerpo)

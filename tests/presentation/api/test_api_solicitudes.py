@@ -52,7 +52,6 @@ def test_listar_solicitudes_devuelve_las_guardadas(client, repo):
         hora_solicitada=time(10, 0),
         fecha=date.today(),
         hora_inicial=time(8, 0),
-        hora_final=time(9, 0),
     ))
 
     respuesta = client.get("/solicitudes")
@@ -69,7 +68,6 @@ def test_crear_solicitud_devuelve_201_y_asigna_id(client, repo):
         "problema": "No centrifuga",
         "fecha": "2026-11-20",
         "hora_inicial": "08:00:00",
-        "hora_final": "09:00:00",
     }
 
     respuesta = client.post("/solicitudes", json=cuerpo)
@@ -88,7 +86,6 @@ def crear_solicitud(id, estado=EstadoSolicitud.ENVIADA):
         hora_solicitada=time(10, 0),
         fecha=date.today(),
         hora_inicial=time(8, 0),
-        hora_final=time(9, 0),
         estado=estado,
     )
 
@@ -214,7 +211,6 @@ def test_crear_solicitud_con_hora_inicial_fuera_de_horario_devuelve_422(client,r
         "problema": "No centrifuga",
         "fecha": "2026-11-20",
         "hora_inicial": "06:59:00",
-        "hora_final": "09:00:00",
     }
 
     respuesta = client.post("/solicitudes", json=cuerpo)

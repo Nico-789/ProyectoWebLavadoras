@@ -111,6 +111,5 @@ class SqlServerSolicitudRepository(SolicitudRepository):
         hora_solicitada=fila.hora_solicitada,
         fecha=fila.fecha,
         hora_inicial=fila.hora_inicial,
-        hora_final=fila.hora_final,
         estado=EstadoSolicitud[fila.estado],
     )           

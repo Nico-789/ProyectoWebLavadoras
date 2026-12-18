@@ -91,7 +91,6 @@ class SolicitudEntrada(BaseModel):
     problema: str
     fecha: date
     hora_inicial: time
-    hora_final: time
 
 
 def obtener_repo_solicitudes():
@@ -167,8 +166,7 @@ def crear_solicitud(entrada: SolicitudEntrada, repo=Depends(obtener_repo_solicit
         fecha_solicitada=ahora.date(),
         hora_solicitada=ahora.time(),
         fecha=entrada.fecha,
-        hora_inicial=entrada.hora_inicial,
-        hora_final=entrada.hora_final,
+        hora_inicial=entrada.hora_inicial
     )
     try:
         solicitud = CrearSolicitud(repo).ejecutar(dto)
