@@ -40,7 +40,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ### API REST (Fase 5)
 - [x] **#5** API con FastAPI en `presentation/api/main.py`, con inyección de dependencias (`Depends`) y tests con `TestClient` usando repositorios en memoria (`tests/presentation/api/test_api_solicitudes.py`):
   - [x] `GET /health`
-  - [x] `GET /solicitudes` y `POST /solicitudes` (201, la base asigna el id, la fecha y hora de solicitud las pone el servidor; 422 si la hora de inicio está fuera de 7:00-15:00)
+  - [x] `GET /solicitudes` y `POST /solicitudes` (201, la base asigna el id, la fecha y hora de solicitud las pone el servidor y la hora final se calcula; 422 si la hora de inicio está fuera de 7:00-15:00)
   - [x] `POST /solicitudes/{id}/rechazar` (404 si no existe, 409 si la transición no es válida)
   - [x] `POST /solicitudes/{id}/convertir` (201, devuelve el servicio creado)
   - [x] `POST /servicios/{id}/proximo-a-iniciar`, `/iniciar` y `/finalizar` (404 y 409)
@@ -112,8 +112,10 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [x] Tests de los bordes que aceptan: 7:00 y 15:00 (parametrizado, verificado con mutación de cada `<=` por `<`)
 - [x] `POST /solicitudes` traduce ese `ValueError` a `422` con el mensaje del horario, con test en la API (hora 6:59)
 - [x] `fecha_solicitada` y `hora_solicitada` las pone el servidor en `POST /solicitudes` (`datetime.now()`), no vienen del cliente
-- [ ] Revisar `LavadorasDB`: si hay solicitudes de prueba con `hora_inicial` fuera de 7:00-15:00, leerlas lanza el `ValueError` (`GET /solicitudes` y `convertir` fallarían)
-- [ ] Quitar `hora_final` de `SolicitudEntrada` y del DTO, y calcularla (`hora_inicial` + 60 min)
+- [x] Revisar `LavadorasDB`: la consulta de solicitudes con `hora_inicial` fuera de 7:00-15:00 devolvió 0 filas, así que leer de la base no lanza el `ValueError` del horario
+- [x] `hora_final` ya no la manda el cliente: se quitó de `SolicitudEntrada` y de `SolicitudDTO`, y `Solicitud` la calcula como `hora_inicial` + `DURACION_ESTIMADA_MINUTOS` (60). Test que fija 8:00 → 9:00. `SolicitudRespuesta` sigue devolviéndola. La columna `hora_final` de SQL Server se conserva y guarda el valor calculado
+- [ ] Verificar con mutación (`+` por `-`) que el test de `hora_final` falla, y proteger el borde de las 15:00 (termina a las 16:00)
+- [ ] Test en la API que compruebe que el `201` devuelve la `hora_final` calculada
 - [ ] Validar el horario también en el formulario, solo como ayuda visual
 
 ### 🧭 Decisiones pendientes
@@ -155,17 +157,18 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - El límite (5) y la espera (900 s) están escritos a mano en `obtener_limitador`; podrían salir de `presentation/configuration.py`.
 - `IniciarSesion` devuelve el nombre escrito por quien inicia sesión, no el guardado en la base. Hoy no afecta (la cookie no se usa para autorizar por nombre), pero si se usara, habría que normalizar mayúsculas.
 - `Solicitud` tiene atributos públicos: `solicitud.hora_inicial = ...` se salta la validación del horario. Valorar propiedades o inmutabilidad.
-- `Servicio.duracion_estimada` está fijo en 60 y el horario depende de ese número. Si la duración pasa a depender del tipo de servicio, el límite de las 15:00 deja de ser fijo.
+- La duración de 60 minutos está repetida: `Servicio.duracion_estimada` y `Solicitud.DURACION_ESTIMADA_MINUTOS`. Unificarlas cuando la duración pase a depender del tipo de servicio; en ese momento el límite de las 15:00 deja de ser fijo.
+- Los límites del horario (7:00 y 15:00) están escritos a mano en el constructor de `Solicitud`; se podrían nombrar como constantes.
+- La entidad `Solicitud` calcula `hora_final` en el constructor, así que al leer filas de SQL Server se ignora el valor guardado en la columna `hora_final`. Hoy coincide; si la duración cambiara, las filas viejas se reinterpretarían.
 - `POST /solicitudes` traduce cualquier `ValueError` de `CrearSolicitud` a `422`, no solo el del horario. Hoy es el único posible; si aparecen más validaciones, valorar una excepción propia (por ejemplo `HorarioNoPermitido`, heredando de `ValueError`).
 - El constructor de `Solicitud` también se ejecuta al leer filas de SQL Server (`_fila_a_solicitud`): una fila guardada con una hora fuera de horario haría fallar la lectura.
-- `hora_final` sigue llegando del cliente y puede ser incoherente con `hora_inicial` (por ejemplo, terminar antes de empezar).
 
 ---
 
 ## 📊 Progreso General
 
 ```
-Tests: todos pasando
+Tests: 148 pasando
 Login para tu papá: 8 de 8 puntos completos
 Formulario cliente: 0 de 6 puntos
 ```
