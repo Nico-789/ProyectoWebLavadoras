@@ -80,6 +80,15 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 
 **Pendiente / opcional:** mover `CLAVE_DE_PRUEBA` y la cookie válida a un `conftest.py` compartido; agrupar rutas protegidas con `APIRouter(dependencies=[...])`.
 
+### Datos del cliente en la solicitud (Formulario, #1)
+- [x] `nombre_cliente` y `telefono_cliente` en `Solicitud`, `SolicitudDTO` y `CrearSolicitud`
+- [x] Columnas `nombre_cliente NVARCHAR(200) NULL` y `telefono_cliente VARCHAR(10) NULL` en las bases; las solicitudes anteriores quedan en `NULL`
+- [x] `SqlServerSolicitudRepository`: `INSERT`, `UPDATE`, `SELECT` y `_fila_a_solicitud`, con pruebas de integración
+- [x] `Solicitud.nueva` valida que no vengan vacíos y que el teléfono sea un celular colombiano; acepta espacios, guiones y `+57`, y guarda 10 dígitos
+- [x] Excepción `DatoSolicitudInvalido` (hereda de `ValueError`); `POST /solicitudes` responde 422 con `campo` y `mensaje`
+- [x] Modelos de la API y tests actualizados (163 pasando)
+- [x] `POST` válido comprobado contra SQL Server real
+
 ### Mantenimiento
 - [x] Mover `test_rechazar_solicitud.py` a `tests/application/` y renombrar su test con un nombre descriptivo
 - [x] Agregar `pytest.ini` en la raíz para que `pytest` encuentre los módulos del proyecto
@@ -92,12 +101,6 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 
 ## ⏳ Tareas Pendientes
 ### 📝 Formulario del cliente
-- [ ] **#1** Datos del cliente en la solicitud (hoy no se guarda quién la envía):
-  - [ ] Agregar `nombre_cliente` y `telefono_cliente` a la entidad `Solicitud`, a `SolicitudDTO` y a `CrearSolicitud`
-  - [ ] Agregar las dos columnas a la tabla `Solicitud` en las dos bases
-  - [ ] Ajustar `SqlServerSolicitudRepository` (`INSERT`, `UPDATE`, `SELECT` y `_fila_a_solicitud`)
-  - [ ] Ajustar los modelos de la API y los tests existentes
-  - [ ] Validar que el nombre y el teléfono no vengan vacíos y que el teléfono tenga un formato válido
 - [ ] **#2** Revisar `POST /solicitudes`: validaciones de longitud y de fecha (que no sea pasada)
 - [ ] **#3** Página del formulario servida por la propia API (electrodoméstico, problema, día, hora, nombre y teléfono):
   - [ ] Mensaje de confirmación al enviar
@@ -123,6 +126,9 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - ~~Horario permitido~~: **resuelto** (`hora_inicial` entre 7:00 y 15:00, ambos incluidos; el servicio dura 60 min y termina a las 16:00 como máximo). Se valida en la entidad y la API responde `422` (ver "Horario de agendamiento")
 
 ### 🧹 Pendientes menores
+- [ ] Revisar dónde quedó `DatoSolicitudInvalido`: debe estar en domain, sin que domain importe de `application`
+- [ ] Validar en `Solicitud.nueva` que el nombre no pase de 200 caracteres (hoy la base fallaría con 500)
+- [ ] Opcional: rellenar nombre y teléfono de las solicitudes antiguas desde `Cliente`
 - [x] Escribir `README.md`: qué hace, tecnologías, estructura por capas, instalación, base de datos, variables de entorno, crear el usuario del panel, API, pruebas, endpoints (públicos y con sesión) y decisiones de diseño. Integra el contenido del README viejo que se había borrado en `f21f9b0`
 - [ ] Poner descripción y topics al repositorio de GitHub (ya redactados)
 - [ ] Hacer público el repositorio (hoy es privado):
@@ -160,7 +166,8 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - La duración de 60 minutos está repetida: `Servicio.duracion_estimada` y `Solicitud.DURACION_ESTIMADA_MINUTOS`. Unificarlas cuando la duración pase a depender del tipo de servicio; en ese momento el límite de las 15:00 deja de ser fijo.
 - Los límites del horario (7:00 y 15:00) están escritos a mano en el constructor de `Solicitud`; se podrían nombrar como constantes.
 - La entidad `Solicitud` calcula `hora_final` en el constructor, así que al leer filas de SQL Server se ignora el valor guardado en la columna `hora_final`. Hoy coincide; si la duración cambiara, las filas viejas se reinterpretarían.
-- `POST /solicitudes` traduce cualquier `ValueError` de `CrearSolicitud` a `422`, no solo el del horario. Hoy es el único posible; si aparecen más validaciones, valorar una excepción propia (por ejemplo `HorarioNoPermitido`, heredando de `ValueError`).
+- `POST /solicitudes` responde 422 con dos formatos: `{campo, mensaje}` para nombre y teléfono, y solo texto para el horario. Valorar unificarlos.
+- La validación de nombre y teléfono está en `Solicitud.nueva`; usar el constructor directamente o asignar los atributos se la salta.
 - El constructor de `Solicitud` también se ejecuta al leer filas de SQL Server (`_fila_a_solicitud`): una fila guardada con una hora fuera de horario haría fallar la lectura.
 
 ---
@@ -168,9 +175,9 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ## 📊 Progreso General
 
 ```
-Tests: 148 pasando
+Tests: 163 pasando
 Login para tu papá: 8 de 8 puntos completos
-Formulario cliente: 0 de 6 puntos
+Formulario cliente: 1 de 6 puntos
 ```
 
 ### Desglose por capa (las capas originales)
@@ -181,5 +188,3 @@ Infrastructure: [██████████] 100% (4/4)
 Application:    [██████████] 100% (8/8)
 Presentation:   [██████████] 100% (1/1)
 ```
-
----
