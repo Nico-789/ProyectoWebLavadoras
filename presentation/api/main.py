@@ -29,7 +29,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from application.exceptions import DemasiadosIntentos
 from infrastructure.security.limitador_intentos_en_memoria import LimitadorIntentosEnMemoria
 from datetime import date, datetime, time
-
+from application.exceptions import DatoSolicitudInvalido
 
 load_dotenv()
 
@@ -91,6 +91,8 @@ class SolicitudEntrada(BaseModel):
     problema: str
     fecha: date
     hora_inicial: time
+    nombre_cliente: str
+    telefono_cliente: str
 
 
 def obtener_repo_solicitudes():
@@ -140,6 +142,8 @@ def a_respuesta(s):
         hora_inicial=s.hora_inicial,
         hora_final=s.hora_final,
         estado=s.estado.name,
+        nombre_cliente=s.nombre_cliente,
+        telefono_cliente=s.telefono_cliente,
     )
 
 
@@ -166,10 +170,14 @@ def crear_solicitud(entrada: SolicitudEntrada, repo=Depends(obtener_repo_solicit
         fecha_solicitada=ahora.date(),
         hora_solicitada=ahora.time(),
         fecha=entrada.fecha,
-        hora_inicial=entrada.hora_inicial
+        hora_inicial=entrada.hora_inicial,
+        nombre_cliente=entrada.nombre_cliente,
+        telefono_cliente=entrada.telefono_cliente
     )
     try:
         solicitud = CrearSolicitud(repo).ejecutar(dto)
+    except DatoSolicitudInvalido as error:
+        raise HTTPException(status_code=422, detail={"campo": error.campo, "mensaje": str(error)})
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))
     return a_respuesta(solicitud)

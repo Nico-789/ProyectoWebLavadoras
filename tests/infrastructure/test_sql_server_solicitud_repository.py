@@ -22,6 +22,8 @@ def crear_solicitud(id=None, problema="No centrifuga", estado=EstadoSolicitud.EN
         fecha=date.today(),
         hora_inicial=time(8, 0),    
         estado=estado,
+        nombre_cliente="Ana Pérez",
+        telefono_cliente="3001234567",
     )
 
 
@@ -91,3 +93,34 @@ def test_eliminar_devuelve_false_si_el_id_no_existe(repo):
     resultado = repo.eliminar(9999)
 
     assert resultado is False
+
+def test_guardar_solicitud_nueva_persiste_los_datos_del_cliente(repo):
+    solicitud = crear_solicitud()
+
+    repo.guardar(solicitud)
+    encontrada = repo.obtener_por_id(solicitud.id)
+
+    assert (encontrada.nombre_cliente, encontrada.telefono_cliente) == ("Ana Pérez", "3001234567")
+
+
+def test_guardar_solicitud_existente_actualiza_los_datos_del_cliente(repo):
+    solicitud = crear_solicitud()
+    repo.guardar(solicitud)
+    solicitud.nombre_cliente = "Luis Gómez"
+    solicitud.telefono_cliente = "3109876543"
+
+    repo.guardar(solicitud)
+    encontrada = repo.obtener_por_id(solicitud.id)
+
+    assert (encontrada.nombre_cliente, encontrada.telefono_cliente) == ("Luis Gómez", "3109876543")
+
+
+def test_obtener_solicitud_sin_datos_del_cliente_devuelve_none(repo):
+    solicitud = crear_solicitud()
+    solicitud.nombre_cliente = None
+    solicitud.telefono_cliente = None
+    repo.guardar(solicitud)
+
+    encontrada = repo.obtener_por_id(solicitud.id)
+
+    assert (encontrada.nombre_cliente, encontrada.telefono_cliente) == (None, None)

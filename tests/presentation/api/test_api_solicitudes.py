@@ -68,6 +68,8 @@ def test_crear_solicitud_devuelve_201_y_asigna_id(client, repo):
         "problema": "No centrifuga",
         "fecha": "2026-11-20",
         "hora_inicial": "08:00:00",
+        "nombre_cliente": "Ana Pérez",
+        "telefono_cliente": "3001234567",
     }
 
     respuesta = client.post("/solicitudes", json=cuerpo)
@@ -211,6 +213,8 @@ def test_crear_solicitud_con_hora_inicial_fuera_de_horario_devuelve_422(client,r
         "problema": "No centrifuga",
         "fecha": "2026-11-20",
         "hora_inicial": "06:59:00",
+        "nombre_cliente": "Ana Pérez",
+        "telefono_cliente": "3001234567",
     }
 
     respuesta = client.post("/solicitudes", json=cuerpo)

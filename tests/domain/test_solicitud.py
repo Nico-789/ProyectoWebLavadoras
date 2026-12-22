@@ -2,6 +2,7 @@ from domain.enum.estadosolicitud import EstadoSolicitud
 from domain.entities.solicitud import Solicitud
 import pytest
 from datetime import date, time
+from application.exceptions import DatoSolicitudInvalido
 
 
 @pytest.fixture
@@ -108,6 +109,35 @@ def test_solicitud_sin_hora_final_calcula_hora_final_sumando_60_minutos(datos_so
     solicitud_creada = Solicitud(**datos_solicitud_valida)
 
     assert solicitud_creada.hora_final == time(9, 0)
+
+def crear(**cambios):
+    datos = dict(id=None, id_electrodomestico=1, id_tipo_servicio=1, problema="No centrifuga",
+                fecha_solicitada=date(2026, 1, 5), hora_solicitada=time(7, 0),
+                fecha=date(2026, 1, 6), hora_inicial=time(8, 0),
+                nombre_cliente="Ana Pérez", telefono_cliente="3001234567")
+    return Solicitud.nueva(**{**datos, **cambios})
+
+@pytest.mark.parametrize("telefono", ["3001234567", "300 123-4567", "+57 300 123 4567", " +573001234567 "])
+def test_nueva_solicitud_con_telefono_valido_lo_guarda_normalizado(telefono):
+    assert crear(telefono_cliente=telefono).telefono_cliente == "3001234567"
+
+def test_nueva_solicitud_con_nombre_con_espacios_lo_guarda_recortado():
+    assert crear(nombre_cliente="  Ana  ").nombre_cliente == "Ana"
+
+def test_nueva_solicitud_con_datos_validos_calcula_hora_final_a_60_minutos():
+    assert crear().hora_final == time(9, 0)
+
+@pytest.mark.parametrize("campo, valor, mensaje", [
+    ("nombre_cliente", "   ", "nombre del cliente no puede estar vacío"),
+    ("telefono_cliente", "  ", "teléfono del cliente no puede estar vacío"),
+    ("telefono_cliente", "6011234567", "celular colombiano"),
+    ("telefono_cliente", "300123456", "celular colombiano"),
+    ("telefono_cliente", "+1 3001234567", "celular colombiano"),
+])
+def test_nueva_solicitud_con_dato_invalido_lanza_error(campo, valor, mensaje):
+    with pytest.raises(DatoSolicitudInvalido, match=mensaje) as error:
+        crear(**{campo: valor})
+    assert error.value.campo == campo
 
 
     

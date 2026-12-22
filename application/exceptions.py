@@ -15,3 +15,8 @@ class CredencialesInvalidas(Exception):
 class DemasiadosIntentos(Exception):
     def __init__(self):
         super().__init__("DEMASIADOS INTENTOS")
+
+class DatoSolicitudInvalido(ValueError):
+    def __init__(self, campo, mensaje):
+        super().__init__(mensaje)
+        self.campo = campo

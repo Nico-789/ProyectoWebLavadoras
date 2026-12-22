@@ -19,6 +19,8 @@ def test_crear_solicitud_guarda_y_devuelve_la_solicitud(repo):
         hora_solicitada=time(8,0),
         fecha=date.today(),
         hora_inicial=time(8, 0),
+        nombre_cliente="Ana Pérez",
+        telefono_cliente="3001234567",
     )
     caso_uso=CrearSolicitud(repo)
     resultado=caso_uso.ejecutar(dto)
@@ -30,6 +32,17 @@ def test_crear_solicitud_guarda_y_devuelve_la_solicitud(repo):
     assert encontrada is not None
     assert encontrada.problema == "No centrifuga"
     assert resultado.estado == EstadoSolicitud.ENVIADA
+
+def test_crear_solicitud_con_telefono_invalido_lanza_value_error(repo):
+    dto = SolicitudDTO(
+        id=None, id_electrodomestico=1, id_tipo_servicio=1, problema="No centrifuga",
+        fecha_solicitada=date.today(), hora_solicitada=time(8, 0),
+        fecha=date.today(), hora_inicial=time(8, 0),
+        nombre_cliente="Ana Pérez", telefono_cliente="123",
+    )
+
+    with pytest.raises(ValueError, match="celular colombiano"):
+        CrearSolicitud(repo).ejecutar(dto)
   
     
 

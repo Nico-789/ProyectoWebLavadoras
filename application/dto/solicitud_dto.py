@@ -11,5 +11,7 @@ class SolicitudDTO:
       hora_solicitada: time 
       fecha: date
       hora_inicial:time
+      nombre_cliente: str
+      telefono_cliente: str
       
 
