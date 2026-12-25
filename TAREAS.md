@@ -40,7 +40,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ### API REST (Fase 5)
 - [x] **#5** API con FastAPI en `presentation/api/main.py`, con inyección de dependencias (`Depends`) y tests con `TestClient` usando repositorios en memoria (`tests/presentation/api/test_api_solicitudes.py`):
   - [x] `GET /health`
-  - [x] `GET /solicitudes` y `POST /solicitudes` (201, la base asigna el id, la fecha y hora de solicitud las pone el servidor y la hora final se calcula; 422 si la hora de inicio está fuera de 7:00-15:00)
+  - [x] `GET /solicitudes` y `POST /solicitudes` (201, la base asigna el id, la fecha y hora de solicitud salen del reloj en hora de Colombia y la hora final se calcula; 422 con `campo` y `mensaje` si un dato es inválido)
   - [x] `POST /solicitudes/{id}/rechazar` (404 si no existe, 409 si la transición no es válida)
   - [x] `POST /solicitudes/{id}/convertir` (201, devuelve el servicio creado)
   - [x] `POST /servicios/{id}/proximo-a-iniciar`, `/iniciar` y `/finalizar` (404 y 409)
@@ -89,19 +89,20 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [x] Modelos de la API y tests actualizados (163 pasando)
 - [x] `POST` válido comprobado contra SQL Server real
 
-### Mantenimiento
-- [x] Mover `test_rechazar_solicitud.py` a `tests/application/` y renombrar su test con un nombre descriptivo
-- [x] Agregar `pytest.ini` en la raíz para que `pytest` encuentre los módulos del proyecto
-- [x] Agregar `.gitignore` y subir el proyecto a GitHub
-- [x] Renombrar `git.ignore` a `.gitignore` (con el nombre equivocado Git no ignoraba nada)
-- [x] Sacar los archivos `.pyc` y `__pycache__` del repositorio
-- [x] Helpers de tests `crear_solicitud` (con `hora_solicitada`) y `crear_servicio`
+### Validaciones de longitud y fecha (Formulario, #2)
+- [x] `problema` de 10 a 500 y `nombre_cliente` de 2 a 200, sin espacios en los extremos y contando como `NVARCHAR` (unidades UTF-16)
+- [x] La fecha no puede ser pasada; hoy solo vale si `hora_inicial` es posterior a la hora actual; se rechaza una hora con zona horaria
+- [x] "Hoy" se calcula en `America/Bogota`, con reloj inyectado en `CrearSolicitud` (`obtener_reloj` en la API); `tzdata` en `requirements.txt`
+- [x] `fecha_solicitada` y `hora_solicitada` las calcula `Solicitud.nueva`; salieron de `SolicitudDTO`
+- [x] El error de horario ahora es `DatoSolicitudInvalido` con `campo`
+- [x] `DatoSolicitudInvalido` movida a `domain/exceptions.py` (`application/exceptions.py` la reexporta)
+- [x] Tests con reloj fijo (`tests/presentation/api/conftest.py`); 185 pasando
+- [x] Comprobado contra SQL Server real: guarda con estado `ENVIADA` y la hora final calculada
 
 ---
 
 ## ⏳ Tareas Pendientes
 ### 📝 Formulario del cliente
-- [ ] **#2** Revisar `POST /solicitudes`: validaciones de longitud y de fecha (que no sea pasada)
 - [ ] **#3** Página del formulario servida por la propia API (electrodoméstico, problema, día, hora, nombre y teléfono):
   - [ ] Mensaje de confirmación al enviar
   - [ ] Mensajes claros de error
@@ -111,11 +112,10 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [ ] **#6** Tests: el formulario envía bien, rechaza datos inválidos y la solicitud queda guardada
 
 ### 🕖 Horario de agendamiento
-- [x] `Solicitud` rechaza con `ValueError` una `hora_inicial` fuera de 7:00-15:00, ambos bordes incluidos (tests de 6:59 y 15:01)
+- [x] `Solicitud` rechaza con `DatoSolicitudInvalido` una `hora_inicial` fuera de 7:00-15:00, ambos bordes incluidos (tests de 6:59 y 15:01)
 - [x] Tests de los bordes que aceptan: 7:00 y 15:00 (parametrizado, verificado con mutación de cada `<=` por `<`)
-- [x] `POST /solicitudes` traduce ese `ValueError` a `422` con el mensaje del horario, con test en la API (hora 6:59)
-- [x] `fecha_solicitada` y `hora_solicitada` las pone el servidor en `POST /solicitudes` (`datetime.now()`), no vienen del cliente
-- [x] Revisar `LavadorasDB`: la consulta de solicitudes con `hora_inicial` fuera de 7:00-15:00 devolvió 0 filas, así que leer de la base no lanza el `ValueError` del horario
+- [x] `POST /solicitudes` traduce ese error a `422` con `campo` y `mensaje`, con test en la API (hora 6:59)
+- [x] Revisar `LavadorasDB`: la consulta de solicitudes con `hora_inicial` fuera de 7:00-15:00 devolvió 0 filas, así que leer de la base no lanza el error del horario
 - [x] `hora_final` ya no la manda el cliente: se quitó de `SolicitudEntrada` y de `SolicitudDTO`, y `Solicitud` la calcula como `hora_inicial` + `DURACION_ESTIMADA_MINUTOS` (60). Test que fija 8:00 → 9:00. `SolicitudRespuesta` sigue devolviéndola. La columna `hora_final` de SQL Server se conserva y guarda el valor calculado
 - [ ] Verificar con mutación (`+` por `-`) que el test de `hora_final` falla, y proteger el borde de las 15:00 (termina a las 16:00)
 - [ ] Test en la API que compruebe que el `201` devuelve la `hora_final` calculada
@@ -126,8 +126,8 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - ~~Horario permitido~~: **resuelto** (`hora_inicial` entre 7:00 y 15:00, ambos incluidos; el servicio dura 60 min y termina a las 16:00 como máximo). Se valida en la entidad y la API responde `422` (ver "Horario de agendamiento")
 
 ### 🧹 Pendientes menores
-- [ ] Revisar dónde quedó `DatoSolicitudInvalido`: debe estar en domain, sin que domain importe de `application`
-- [ ] Validar en `Solicitud.nueva` que el nombre no pase de 200 caracteres (hoy la base fallaría con 500)
+- [ ] `SolicitudRespuesta` no declara `nombre_cliente` ni `telefono_cliente`, así que la API no los devuelve
+- [ ] `SqlServerSolicitudRepository.listar_todas` ordena solo por `hora_solicitada`, sin la fecha
 - [ ] Opcional: rellenar nombre y teléfono de las solicitudes antiguas desde `Cliente`
 - [x] Escribir `README.md`: qué hace, tecnologías, estructura por capas, instalación, base de datos, variables de entorno, crear el usuario del panel, API, pruebas, endpoints (públicos y con sesión) y decisiones de diseño. Integra el contenido del README viejo que se había borrado en `f21f9b0`
 - [ ] Poner descripción y topics al repositorio de GitHub (ya redactados)
@@ -142,7 +142,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [ ] Mover el nombre de usuario de `scripts/crear_usuario_papa.py` a una variable de entorno (`USUARIO_PAPA_NOMBRE`); hoy el nombre real queda público en el código y en el historial
 
 ### 🔭 Siguientes pasos posibles
-- [ ] Probar la API de punta a punta contra SQL Server real (hoy sus tests usan repositorios en memoria)
+- [ ] Probar la API de punta a punta contra SQL Server real de forma automatizada (hoy sus tests usan repositorios en memoria)
 - [ ] Endpoints de consulta que faltan: `GET /solicitudes/{id}`, `GET /servicios/{id}`, filtro por estado
 - [ ] Decidir enum o tablas con llave foránea: `Electrodomestico.tipo` y el tipo de servicio (recomendación: enums mientras sean solo un nombre). `id_electrodomestico` sí debe ser llave foránea a los electrodomésticos del cliente
 
@@ -150,7 +150,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 
 ## ⚠ Deuda técnica conocida
 
-- `MostrarCitasHoy` usa `date.today()` por dentro, así que sus tests (y el de `GET /servicios/hoy`) dependen de la fecha del sistema. Si hiciera falta, pasar la fecha como parámetro de `ejecutar`.
+- `Servicio` usa `datetime.now()` y `MostrarCitasHoy` usa `date.today()`: toman la zona del servidor (en UTC, "hoy" cambia a las 7 p. m. de Colombia) y sus tests dependen de la fecha del sistema.
 - En los dos repositorios SQL, los métodos de lectura (`obtener_por_id` y los `listar_*`) usan `with` (que en `pyodbc` no cierra la conexión), mientras `guardar` y `eliminar` usan `try/finally` con `close()`. Unificar el estilo de conexión.
 - Los tests de la API usan repositorios en memoria, que no imitan todo SQL Server (por ejemplo, el comportamiento de `IDENTITY` solo se prueba en los tests de integración).
 - `CrearSolicitud` y los endpoints no validan que `id_electrodomestico` e `id_tipo_servicio` existan (no hay tablas ni llaves foráneas todavía).
@@ -166,18 +166,18 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - La duración de 60 minutos está repetida: `Servicio.duracion_estimada` y `Solicitud.DURACION_ESTIMADA_MINUTOS`. Unificarlas cuando la duración pase a depender del tipo de servicio; en ese momento el límite de las 15:00 deja de ser fijo.
 - Los límites del horario (7:00 y 15:00) están escritos a mano en el constructor de `Solicitud`; se podrían nombrar como constantes.
 - La entidad `Solicitud` calcula `hora_final` en el constructor, así que al leer filas de SQL Server se ignora el valor guardado en la columna `hora_final`. Hoy coincide; si la duración cambiara, las filas viejas se reinterpretarían.
-- `POST /solicitudes` responde 422 con dos formatos: `{campo, mensaje}` para nombre y teléfono, y solo texto para el horario. Valorar unificarlos.
-- La validación de nombre y teléfono está en `Solicitud.nueva`; usar el constructor directamente o asignar los atributos se la salta.
+- Las validaciones de nombre, teléfono, problema y fecha están en `Solicitud.nueva`; usar el constructor directamente o asignar los atributos se las salta.
 - El constructor de `Solicitud` también se ejecuta al leer filas de SQL Server (`_fila_a_solicitud`): una fila guardada con una hora fuera de horario haría fallar la lectura.
+- Las solicitudes creadas antes de este cambio guardaron `fecha_solicitada` y `hora_solicitada` en la hora del servidor.
 
 ---
 
 ## 📊 Progreso General
 
 ```
-Tests: 163 pasando
+Tests: 185 pasando
 Login para tu papá: 8 de 8 puntos completos
-Formulario cliente: 1 de 6 puntos
+Formulario cliente: 2 de 6 puntos
 ```
 
 ### Desglose por capa (las capas originales)
