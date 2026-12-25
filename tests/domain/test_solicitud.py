@@ -2,7 +2,11 @@ from domain.enum.estadosolicitud import EstadoSolicitud
 from domain.entities.solicitud import Solicitud
 import pytest
 from datetime import date, time
-from application.exceptions import DatoSolicitudInvalido
+from domain.exceptions import DatoSolicitudInvalido
+from datetime import date, datetime, time, timezone
+from zoneinfo import ZoneInfo
+
+AHORA = datetime(2026, 1, 5, 10, 0, tzinfo=ZoneInfo("America/Bogota"))
 
 
 @pytest.fixture
@@ -139,5 +143,71 @@ def test_nueva_solicitud_con_dato_invalido_lanza_error(campo, valor, mensaje):
         crear(**{campo: valor})
     assert error.value.campo == campo
 
+@pytest.mark.parametrize("campo, valor, mensaje", [
+    ("problema", "", "problema no puede estar vacío"),
+    ("problema", "   ", "problema no puede estar vacío"),
+    ("problema", "a" * 9, "entre 10 y 500"),
+    ("problema", "a" * 501, "entre 10 y 500"),
+    ("problema", "😀" * 251, "entre 10 y 500"),
+    ("nombre_cliente", "a", "entre 2 y 200"),
+    ("nombre_cliente", "a" * 201, "entre 2 y 200"),
+])
+def test_nueva_solicitud_con_longitud_invalida_lanza_error(campo, valor, mensaje):
+    with pytest.raises(DatoSolicitudInvalido, match=mensaje) as error:
+        crear(**{campo: valor})
+    assert error.value.campo == campo
 
-    
+
+@pytest.mark.parametrize("campo, valor", [
+    ("problema", "a" * 10),
+    ("problema", "a" * 500),
+    ("nombre_cliente", "a" * 2),
+    ("nombre_cliente", "a" * 200),
+])
+def test_nueva_solicitud_con_longitud_en_el_limite_guarda_el_texto(campo, valor):
+    assert getattr(crear(**{campo: valor}), campo) == valor
+
+def crear(**cambios):
+    datos = dict(id=None, id_electrodomestico=1, id_tipo_servicio=1, problema="No centrifuga",
+                 ahora=AHORA, fecha=date(2026, 1, 6), hora_inicial=time(8, 0),
+                 nombre_cliente="Ana Pérez", telefono_cliente="3001234567")
+    return Solicitud.nueva(**{**datos, **cambios})
+
+
+@pytest.mark.parametrize("fecha, hora, campo, mensaje", [
+    (date(2026, 1, 4), time(11, 0), "fecha", "anterior a hoy"),
+    (date(2026, 1, 5), time(9, 59), "hora_inicial", "posterior a la actual"),
+    (date(2026, 1, 5), time(10, 0), "hora_inicial", "posterior a la actual"),
+    (date(2026, 1, 6), time(8, 0, tzinfo=timezone.utc), "hora_inicial", "zona horaria"),
+])
+def test_nueva_solicitud_con_fecha_u_hora_invalida_lanza_error(fecha, hora, campo, mensaje):
+    with pytest.raises(DatoSolicitudInvalido, match=mensaje) as error:
+        crear(fecha=fecha, hora_inicial=hora)
+    assert error.value.campo == campo
+
+
+@pytest.mark.parametrize("fecha, hora", [
+    (date(2026, 1, 5), time(10, 1)),
+    (date(2026, 1, 6), time(8, 0)),
+])
+def test_nueva_solicitud_con_fecha_y_hora_futuras_se_crea(fecha, hora):
+    assert crear(fecha=fecha, hora_inicial=hora).fecha == fecha
+
+
+def test_nueva_solicitud_con_reloj_en_utc_compara_con_la_hora_de_bogota():
+    ahora = datetime(2026, 1, 5, 15, 0, tzinfo=timezone.utc)  # 10:00 en Bogotá
+    assert crear(ahora=ahora, fecha=date(2026, 1, 5), hora_inicial=time(11, 0))
+
+
+@pytest.mark.parametrize("ahora, mensaje", [
+    (datetime(2026, 1, 6, 4, 59, tzinfo=timezone.utc), "posterior a la actual"),
+    (datetime(2026, 1, 6, 5, 0, tzinfo=timezone.utc), "anterior a hoy"),
+])
+def test_nueva_solicitud_en_el_cambio_de_dia_usa_la_fecha_de_bogota(ahora, mensaje):
+    with pytest.raises(DatoSolicitudInvalido, match=mensaje):
+        crear(ahora=ahora, fecha=date(2026, 1, 5))
+
+
+def test_nueva_solicitud_con_reloj_en_utc_guarda_fecha_y_hora_de_bogota():
+    solicitud = crear(ahora=datetime(2026, 1, 6, 3, 0, tzinfo=timezone.utc))
+    assert (solicitud.fecha_solicitada, solicitud.hora_solicitada) == (date(2026, 1, 5), time(22, 0))

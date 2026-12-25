@@ -218,5 +218,24 @@ def test_crear_solicitud_con_hora_inicial_fuera_de_horario_devuelve_422(client,r
     }
 
     respuesta = client.post("/solicitudes", json=cuerpo)
+
     assert respuesta.status_code == 422
-    assert "solo se puede agendar entre las 7 am y las 3 pm" in respuesta.json()["detail"]
+    detalle = respuesta.json()["detail"]
+    assert detalle["campo"] == "hora_inicial"
+    assert "entre las 7 am y las 3 pm" in detalle["mensaje"]
+
+def test_crear_solicitud_con_fecha_pasada_devuelve_422_indicando_el_campo(client):
+    cuerpo = {
+        "id_electrodomestico": 1,
+        "id_tipo_servicio": 1,
+        "problema": "No centrifuga",
+        "fecha": "2026-01-04",
+        "hora_inicial": "08:00:00",
+        "nombre_cliente": "Ana Pérez",
+        "telefono_cliente": "3001234567",
+    }
+
+    respuesta = client.post("/solicitudes", json=cuerpo)
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["detail"]["campo"] == "fecha"

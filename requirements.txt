@@ -6,3 +6,4 @@ python-dotenv
 pyodbc
 argon2-cffi
 pytest
+tzdata

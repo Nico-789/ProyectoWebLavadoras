@@ -20,16 +20,15 @@ from application.use_cases.iniciar_sesion import IniciarSesion
 from application.exceptions import CredencialesInvalidas
 from itsdangerous import URLSafeTimedSerializer
 from presentation.configuration import DURACION_SESION_SEGUNDOS
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi import Cookie
 from itsdangerous import BadSignature
 from time import monotonic
 from functools import lru_cache
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from application.exceptions import DemasiadosIntentos
 from infrastructure.security.limitador_intentos_en_memoria import LimitadorIntentosEnMemoria
-from datetime import date, datetime, time
-from application.exceptions import DatoSolicitudInvalido
+from datetime import date, datetime, time, timezone
+from domain.exceptions import DatoSolicitudInvalido
 
 load_dotenv()
 
@@ -48,6 +47,7 @@ class SolicitudRespuesta(BaseModel):
     hora_final: time
     estado: str
 
+
 class ServicioRespuesta(BaseModel):
     id: int
     id_electrodomestico: int
@@ -61,29 +61,11 @@ class ServicioRespuesta(BaseModel):
     duracion_real: int | None
     estado: str
 
+
 class LoginEntrada(BaseModel):
     nombre_usuario: str
     password: str
 
-
-def obtener_repo_servicios():
-    return SqlServerServicioRepository(os.getenv("DB_CONNECTION_STRING"))
-
-
-def a_respuesta_servicio(s):
-    return ServicioRespuesta(
-        id=s.id,
-        id_electrodomestico=s.id_electrodomestico,
-        id_tipo_servicio=s.id_tipo_servicio,
-        problema=s.problema,
-        fecha_hora_inicio=s.fecha_hora_inicio,
-        fecha_hora_fin=s.fecha_hora_fin,
-        duracion_estimada=s.duracion_estimada,
-        fecha_hora_inicio_real=s.fecha_hora_inicio_real,
-        fecha_hora_fin_real=s.fecha_hora_fin_real,
-        duracion_real=s.duracion_real,
-        estado=s.estado.name,
-    )
 
 class SolicitudEntrada(BaseModel):
     id_electrodomestico: int
@@ -95,32 +77,42 @@ class SolicitudEntrada(BaseModel):
     telefono_cliente: str
 
 
+def obtener_repo_servicios():
+    return SqlServerServicioRepository(os.getenv("DB_CONNECTION_STRING"))
+
+
 def obtener_repo_solicitudes():
     return SqlServerSolicitudRepository(os.getenv("DB_CONNECTION_STRING"))
+
 
 def obtener_repo_usuario():
     return SqlServerUsuarioRepository(os.getenv("DB_CONNECTION_STRING"))
 
 
+def obtener_reloj():
+    return lambda: datetime.now(timezone.utc)
+
+
 def obtener_hasheador():
     return Argon2Hasheador()
+
 
 @lru_cache
 def obtener_limitador():
     return LimitadorIntentosEnMemoria(limite=5, espera=900, reloj=monotonic)
 
+
 def obtener_serializador():
     return URLSafeTimedSerializer(os.getenv("CLAVE_SECRETA"))
+
 
 def obtener_cookie_segura():
     return os.getenv("COOKIE_SEGURA", "false").lower() == "true"
 
 
 def exigir_sesion(
-    
     session: str | None = Cookie(default=None),
     serializador=Depends(obtener_serializador),
-
 ):
     if session is None:
         raise HTTPException(status_code=401, detail="Sesion invalida")
@@ -147,6 +139,22 @@ def a_respuesta(s):
     )
 
 
+def a_respuesta_servicio(s):
+    return ServicioRespuesta(
+        id=s.id,
+        id_electrodomestico=s.id_electrodomestico,
+        id_tipo_servicio=s.id_tipo_servicio,
+        problema=s.problema,
+        fecha_hora_inicio=s.fecha_hora_inicio,
+        fecha_hora_fin=s.fecha_hora_fin,
+        duracion_estimada=s.duracion_estimada,
+        fecha_hora_inicio_real=s.fecha_hora_inicio_real,
+        fecha_hora_fin_real=s.fecha_hora_fin_real,
+        duracion_real=s.duracion_real,
+        estado=s.estado.name,
+    )
+
+
 @app.get("/health")
 def estado():
     return {"estado": "ok"}
@@ -158,29 +166,30 @@ def listar_solicitudes(repo=Depends(obtener_repo_solicitudes)):
     return [a_respuesta(s) for s in solicitudes]
 
 
-
 @app.post("/solicitudes", response_model=SolicitudRespuesta, status_code=201)
-def crear_solicitud(entrada: SolicitudEntrada, repo=Depends(obtener_repo_solicitudes)):
-    ahora = datetime.now()
+def crear_solicitud(
+    entrada: SolicitudEntrada,
+    repo=Depends(obtener_repo_solicitudes),
+    reloj=Depends(obtener_reloj),
+):
     dto = SolicitudDTO(
         id=None,
         id_electrodomestico=entrada.id_electrodomestico,
         id_tipo_servicio=entrada.id_tipo_servicio,
         problema=entrada.problema,
-        fecha_solicitada=ahora.date(),
-        hora_solicitada=ahora.time(),
         fecha=entrada.fecha,
         hora_inicial=entrada.hora_inicial,
         nombre_cliente=entrada.nombre_cliente,
-        telefono_cliente=entrada.telefono_cliente
+        telefono_cliente=entrada.telefono_cliente,
     )
     try:
-        solicitud = CrearSolicitud(repo).ejecutar(dto)
+        solicitud = CrearSolicitud(repo, reloj).ejecutar(dto)
     except DatoSolicitudInvalido as error:
         raise HTTPException(status_code=422, detail={"campo": error.campo, "mensaje": str(error)})
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))
     return a_respuesta(solicitud)
+
 
 @app.post("/solicitudes/{solicitud_id}/rechazar", response_model=SolicitudRespuesta, dependencies=[Depends(exigir_sesion)])
 def rechazar_solicitud(solicitud_id: int, repo=Depends(obtener_repo_solicitudes)):
@@ -191,6 +200,7 @@ def rechazar_solicitud(solicitud_id: int, repo=Depends(obtener_repo_solicitudes)
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error))
     return a_respuesta(solicitud)
+
 
 @app.post("/solicitudes/{solicitud_id}/convertir", response_model=ServicioRespuesta, status_code=201, dependencies=[Depends(exigir_sesion)])
 def convertir_solicitud(
@@ -206,6 +216,7 @@ def convertir_solicitud(
         raise HTTPException(status_code=409, detail=str(error))
     return a_respuesta_servicio(servicio)
 
+
 def ejecutar_transicion(caso_uso, servicio_id):
     try:
         servicio = caso_uso.ejecutar(servicio_id)
@@ -220,12 +231,13 @@ def ejecutar_transicion(caso_uso, servicio_id):
 def marcar_servicio_proximo_a_iniciar(servicio_id: int, repo=Depends(obtener_repo_servicios)):
     return ejecutar_transicion(MarcarServicioProximoAIniciar(repo), servicio_id)
 
+
 @app.post("/servicios/{servicio_id}/iniciar", response_model=ServicioRespuesta, dependencies=[Depends(exigir_sesion)])
 def iniciar_servicio(servicio_id: int, repo=Depends(obtener_repo_servicios)):
     return ejecutar_transicion(IniciarServicio(repo), servicio_id)
 
 
-@app.post("/servicios/{servicio_id}/finalizar", response_model=ServicioRespuesta,dependencies=[Depends(exigir_sesion)])
+@app.post("/servicios/{servicio_id}/finalizar", response_model=ServicioRespuesta, dependencies=[Depends(exigir_sesion)])
 def finalizar_servicio(servicio_id: int, repo=Depends(obtener_repo_servicios)):
     return ejecutar_transicion(FinalizarServicio(repo), servicio_id)
 
@@ -234,6 +246,7 @@ def finalizar_servicio(servicio_id: int, repo=Depends(obtener_repo_servicios)):
 def mostrar_citas_hoy(repo=Depends(obtener_repo_servicios)):
     servicios = MostrarCitasHoy(repo).ejecutar()
     return [a_respuesta_servicio(s) for s in servicios]
+
 
 @app.post("/login")
 def login(
@@ -253,9 +266,17 @@ def login(
     except CredencialesInvalidas:
         raise HTTPException(status_code=401, detail="Credenciales Invalidas")
     except DemasiadosIntentos as error:
-       raise HTTPException(status_code=429, detail=str(error))
-    response.set_cookie(key="session", value=serializador.dumps(nombre), httponly=True, max_age=DURACION_SESION_SEGUNDOS, samesite="strict", secure=cookie_segura)   # sin cambios
+        raise HTTPException(status_code=429, detail=str(error))
+    response.set_cookie(
+        key="session",
+        value=serializador.dumps(nombre),
+        httponly=True,
+        max_age=DURACION_SESION_SEGUNDOS,
+        samesite="strict",
+        secure=cookie_segura,
+    )
     return {"nombre_usuario": nombre}
+
 
 @app.post("/logout")
 def logout(response: Response):

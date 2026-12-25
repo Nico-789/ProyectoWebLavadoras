@@ -1,36 +1,70 @@
 import re
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from domain.enum.estadosolicitud import EstadoSolicitud
-from application.exceptions import DatoSolicitudInvalido
+from domain.exceptions import DatoSolicitudInvalido
+
+ZONA_COLOMBIA = ZoneInfo("America/Bogota")
+
+
+def _validar_texto(campo, etiqueta, valor, minimo, maximo):
+    texto = (valor or "").strip()
+    if not texto:
+        raise DatoSolicitudInvalido(campo, f"{etiqueta} no puede estar vacío")
+    longitud = len(texto.encode("utf-16-le")) // 2  # como cuenta NVARCHAR
+    if not minimo <= longitud <= maximo:
+        raise DatoSolicitudInvalido(
+            campo, f"{etiqueta} debe tener entre {minimo} y {maximo} caracteres"
+        )
+    return texto
+
+
+def _validar_agenda(fecha, hora_inicial, ahora_local):
+    if hora_inicial.tzinfo is not None:
+        raise DatoSolicitudInvalido("hora_inicial", "La hora no debe incluir zona horaria")
+    if fecha < ahora_local.date():
+        raise DatoSolicitudInvalido("fecha", "La fecha no puede ser anterior a hoy")
+    if fecha == ahora_local.date() and hora_inicial <= ahora_local.time():
+        raise DatoSolicitudInvalido("hora_inicial", "La hora debe ser posterior a la actual")
 
 
 class Solicitud:
     DURACION_ESTIMADA_MINUTOS = 60
 
-    def __init__(self,id,id_electrodomestico,id_tipo_servicio,problema,fecha_solicitada,hora_solicitada,fecha,hora_inicial,estado=EstadoSolicitud.ENVIADA,nombre_cliente=None,telefono_cliente=None):
+    def __init__(self, id, id_electrodomestico, id_tipo_servicio, problema,
+                 fecha_solicitada, hora_solicitada, fecha, hora_inicial,
+                 estado=EstadoSolicitud.ENVIADA, nombre_cliente=None,
+                 telefono_cliente=None):
         if not (time(7, 0) <= hora_inicial <= time(15, 0)):
-            raise ValueError("horario de agendamiento no permitido, solo se puede agendar entre las 7 am y las 3 pm")
-        self.id=id
-        self.id_electrodomestico=id_electrodomestico
-        self.id_tipo_servicio=id_tipo_servicio
-        self.problema=problema
-        self.fecha_solicitada=fecha_solicitada
-        self.hora_solicitada=hora_solicitada
-        self.fecha=fecha
-        self.hora_inicial=hora_inicial
-        self.hora_final = (datetime.combine(date.min, hora_inicial) + timedelta(minutes=self.DURACION_ESTIMADA_MINUTOS)).time()
+            raise DatoSolicitudInvalido(
+                "hora_inicial",
+                "horario de agendamiento no permitido, "
+                "solo se puede agendar entre las 7 am y las 3 pm",
+            )
+        self.id = id
+        self.id_electrodomestico = id_electrodomestico
+        self.id_tipo_servicio = id_tipo_servicio
+        self.problema = problema
+        self.fecha_solicitada = fecha_solicitada
+        self.hora_solicitada = hora_solicitada
+        self.fecha = fecha
+        self.hora_inicial = hora_inicial
+        self.hora_final = (
+            datetime.combine(date.min, hora_inicial)
+            + timedelta(minutes=self.DURACION_ESTIMADA_MINUTOS)
+        ).time()
         self.estado = estado
         self.nombre_cliente = nombre_cliente
         self.telefono_cliente = telefono_cliente
 
     @classmethod
-    def nueva(cls, *, nombre_cliente, telefono_cliente, **datos):
-        nombre = (nombre_cliente or "").strip()
-        if not nombre:
-            raise DatoSolicitudInvalido(
-                "nombre_cliente", "El nombre del cliente no puede estar vacío"
-            )
+    def nueva(cls, *, ahora, fecha, hora_inicial, problema,
+              nombre_cliente, telefono_cliente, **datos):
+        problema = _validar_texto("problema", "El problema", problema, 10, 500)
+        nombre = _validar_texto(
+            "nombre_cliente", "El nombre del cliente", nombre_cliente, 2, 200
+        )
 
         telefono = re.sub(r"[ -]", "", (telefono_cliente or "").strip())
         if not telefono:
@@ -42,7 +76,19 @@ class Solicitud:
                 "telefono_cliente", "El teléfono debe ser un celular colombiano válido"
             )
 
-        return cls(nombre_cliente=nombre, telefono_cliente=telefono[-10:], **datos)
+        ahora_local = ahora.astimezone(ZONA_COLOMBIA)
+        _validar_agenda(fecha, hora_inicial, ahora_local)
+
+        return cls(
+            problema=problema,
+            nombre_cliente=nombre,
+            telefono_cliente=telefono[-10:],
+            fecha=fecha,
+            hora_inicial=hora_inicial,
+            fecha_solicitada=ahora_local.date(),
+            hora_solicitada=ahora_local.time(),
+            **datos,
+        )
 
     def poner_en_revision(self):
         if self.estado != EstadoSolicitud.ENVIADA:
