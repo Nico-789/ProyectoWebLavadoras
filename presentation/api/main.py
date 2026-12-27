@@ -46,6 +46,8 @@ class SolicitudRespuesta(BaseModel):
     hora_inicial: time
     hora_final: time
     estado: str
+    nombre_cliente: str | None
+    telefono_cliente: str | None
 
 
 class ServicioRespuesta(BaseModel):
