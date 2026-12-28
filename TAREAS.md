@@ -99,11 +99,23 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [x] Tests con reloj fijo (`tests/presentation/api/conftest.py`); 185 pasando
 - [x] Comprobado contra SQL Server real: guarda con estado `ENVIADA` y la hora final calculada
 
+### Página del formulario (Formulario, #3)
+- [x] Página servida por la propia API: `GET /solicitar` devuelve `api/web/solicitar.html`, y `solicitar.js` y `estilos.css` salen de `/static`
+- [x] Confirmación al enviar, mensajes de error claros junto a cada campo y diseño pensado para el celular
+- [x] `POST /solicitudes` recibe `tipo_electrodomestico` y `tipo_servicio` (enums `TipoElectrodomestico` y `CategoriaServicio`; el cliente elige reparación o mantenimiento) en vez de los ids; `id_electrodomestico` e `id_tipo_servicio` quedan nullable
+- [x] `SolicitudRespuesta` ahora devuelve `nombre_cliente` y `telefono_cliente`
+- [x] Tests de la página en `tests/presentation/api/test_pagina_solicitar.py` (`/solicitar` y los tres archivos estáticos)
+
+### Protección del formulario público (Formulario, #4)
+- [x] Límite de envíos por IP en `POST /solicitudes`, con un limitador en memoria separado del de login; responde 429 con `Retry-After`. Los errores 422 no cuentan
+- [x] Campo trampa (honeypot) `sitio_web` en `SolicitudEntrada`: si llega con contenido, no se guarda nada y se responde como si todo hubiera salido bien
+- [x] En el HTML, el campo está fuera de pantalla, sin autocompletado y oculto a lectores de pantalla; `solicitar.js` muestra un mensaje claro para el 429 sin perder lo escrito
+- [x] Tests del límite (pasa el envío N, falla el N+1, otra IP no se afecta, vuelve a funcionar con el tiempo) y del honeypot; los tests existentes sobrescriben el limitador
+
 ---
 
 ## ⏳ Tareas Pendientes
 ### 📝 Formulario del cliente
-- [ ] **#4** Protección contra basura en el formulario público: límite de envíos por dirección y campo oculto trampa (honeypot)
 - [ ] **#5** Aviso de datos personales en el formulario, diciendo para qué se usan el nombre y el teléfono
 - [ ] **#6** Tests: el formulario envía bien, rechaza datos inválidos y la solicitud queda guardada
 
@@ -118,11 +130,11 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - [ ] Validar el horario también en el formulario, solo como ayuda visual
 
 ### 🧭 Decisiones pendientes
-- Cómo se llena el electrodoméstico y el tipo de servicio: hoy son dos ids sueltos sin tablas que los definan; el formulario necesita una lista fija o esas tablas
+- ~~Cómo se llena el electrodoméstico y el tipo de servicio~~: **resuelto** (enums `TipoElectrodomestico` y `CategoriaServicio`; el cliente los elige en el formulario)
 - ~~Horario permitido~~: **resuelto** (`hora_inicial` entre 7:00 y 15:00, ambos incluidos; el servicio dura 60 min y termina a las 16:00 como máximo). Se valida en la entidad y la API responde `422` (ver "Horario de agendamiento")
 
 ### 🧹 Pendientes menores
-- [ ] `SolicitudRespuesta` no declara `nombre_cliente` ni `telefono_cliente`, así que la API no los devuelve
+- [x] `SolicitudRespuesta` ahora declara `nombre_cliente` y `telefono_cliente`
 - [ ] `SqlServerSolicitudRepository.listar_todas` ordena solo por `hora_solicitada`, sin la fecha
 - [ ] Opcional: rellenar nombre y teléfono de las solicitudes antiguas desde `Cliente`
 - [x] Escribir `README.md`: qué hace, tecnologías, estructura por capas, instalación, base de datos, variables de entorno, crear el usuario del panel, API, pruebas, endpoints (públicos y con sesión) y decisiones de diseño. Integra el contenido del README viejo que se había borrado en `f21f9b0`
@@ -140,7 +152,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ### 🔭 Siguientes pasos posibles
 - [ ] Probar la API de punta a punta contra SQL Server real de forma automatizada (hoy sus tests usan repositorios en memoria)
 - [ ] Endpoints de consulta que faltan: `GET /solicitudes/{id}`, `GET /servicios/{id}`, filtro por estado
-- [ ] Decidir enum o tablas con llave foránea: `Electrodomestico.tipo` y el tipo de servicio (recomendación: enums mientras sean solo un nombre). `id_electrodomestico` sí debe ser llave foránea a los electrodomésticos del cliente
+- [x] Decidir enum o tablas con llave foránea: se eligieron enums para el tipo de electrodoméstico y de servicio. Queda pendiente que `id_electrodomestico` sea llave foránea a los electrodomésticos del cliente, si algún día existen
 
 ---
 
@@ -154,7 +166,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 - `SqlServerUsuarioRepository` traduce cualquier `IntegrityError` a "Ya existe un usuario con ese nombre". Hoy el único motivo posible es el `UNIQUE`, pero si apareciera otra restricción el mensaje sería engañoso.
 - Un `UPDATE` sobre un id que no existe no falla ni crea nada en SQL Server; el repositorio en memoria lo crearía.
 - `scripts/crear_usuario_papa.py` solo atrapa `ValueError`: si la base no responde o la tabla `Usuario` no existe, el error de `pyodbc` sale sin capturar. El script no tiene pruebas automáticas.
-- El límite de intentos cuenta por IP: detrás de un proxy inverso `request.client.host` sería siempre la IP del proxy y bloquearía a todos.
+- El límite de intentos cuenta por IP: detrás de un proxy inverso `request.client.host` sería siempre la IP del proxy y bloquearía a todos. Lo mismo aplica al límite de envíos del formulario público.
 - El contador del limitador vive en memoria: se pierde al reiniciar y solo funciona con un único worker de uvicorn. `_fallos` crece con cada IP distinta que falla.
 - El límite (5) y la espera (900 s) están escritos a mano en `obtener_limitador`; podrían salir de `presentation/configuration.py`.
 - `IniciarSesion` devuelve el nombre escrito por quien inicia sesión, no el guardado en la base. Hoy no afecta (la cookie no se usa para autorizar por nombre), pero si se usara, habría que normalizar mayúsculas.
@@ -171,9 +183,9 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ## 📊 Progreso General
 
 ```
-Tests: 185 pasando
+Tests: [N] pasando
 Login para tu papá: 8 de 8 puntos completos
-Formulario cliente: 3 de 6 puntos
+Formulario cliente: 4 de 6 puntos
 ```
 
 ### Desglose por capa (las capas originales)
