@@ -10,12 +10,15 @@ from domain.enum.estadoservicio import estadoServicio
 from domain.enum.estadosolicitud import EstadoSolicitud
 from infrastructure.repositories.in_memory_servicio_repository import InMemoryServicioRepository
 from infrastructure.repositories.in_memory_solicitud_repository import InMemorySolicitudRepository
+from infrastructure.security.limitador_envios_en_memoria import LimitadorEnviosEnMemoria
 from presentation.api.main import (
     app,
+    obtener_limitador_solicitudes,
     obtener_repo_servicios,
     obtener_repo_solicitudes,
     obtener_serializador,
 )
+from tests.application.fakes import RelojFalso
 
 
 @pytest.fixture
@@ -29,7 +32,18 @@ def repo_servicio():
 
 
 @pytest.fixture
-def client(repo, repo_servicio):
+def reloj_limite():
+    return RelojFalso()
+
+
+@pytest.fixture
+def limitador(reloj_limite):
+    return LimitadorEnviosEnMemoria(limite=2, espera=3600, reloj=reloj_limite)
+
+
+@pytest.fixture
+def client(repo, repo_servicio, limitador):
+    app.dependency_overrides[obtener_limitador_solicitudes] = lambda: limitador
     app.dependency_overrides[obtener_repo_solicitudes] = lambda: repo
     app.dependency_overrides[obtener_repo_servicios] = lambda: repo_servicio
     app.dependency_overrides[obtener_serializador] = lambda: URLSafeTimedSerializer("clave-de-prueba")
@@ -54,6 +68,10 @@ def cuerpo_solicitud(**cambios):
         "telefono_cliente": "3001234567",
     }
     return {**datos, **cambios}
+
+
+def enviar(client, **cambios):
+    return client.post("/solicitudes", json=cuerpo_solicitud(**cambios))
 
 
 def test_health_responde_ok(client):
@@ -227,3 +245,69 @@ def test_crear_solicitud_con_fecha_pasada_devuelve_422_indicando_el_campo(client
 
     assert respuesta.status_code == 422
     assert respuesta.json()["detail"]["campo"] == "fecha"
+
+
+def test_crear_solicitud_en_el_limite_de_envios_devuelve_201(client):
+    enviar(client)
+
+    assert enviar(client).status_code == 201
+
+
+def test_crear_solicitud_sobre_el_limite_devuelve_429(client):
+    enviar(client)
+    enviar(client)
+
+    respuesta = enviar(client)
+
+    assert respuesta.status_code == 429
+    assert respuesta.headers["Retry-After"] == "3600"
+    assert "muchas solicitudes" in respuesta.json()["detail"]
+
+
+def test_crear_solicitud_desde_otra_ip_no_se_bloquea(client):
+    enviar(client)
+    enviar(client)
+    otro = TestClient(app, client=("2.2.2.2", 50000))
+
+    assert enviar(otro).status_code == 201
+
+
+def test_crear_solicitud_al_vencer_la_ventana_devuelve_201(client, reloj_limite):
+    enviar(client)
+    enviar(client)
+    reloj_limite.avanzar(3600)
+
+    assert enviar(client).status_code == 201
+
+
+def test_crear_solicitud_con_errores_de_validacion_no_cuenta_para_el_limite(client):
+    enviar(client, telefono_cliente="123")
+    enviar(client, telefono_cliente="123")
+
+    assert enviar(client).status_code == 201
+
+
+def test_crear_solicitud_con_honeypot_lleno_no_guarda(client, repo):
+    enviar(client, referencia_extra="spam")
+
+    assert repo.listar_todas() == []
+
+
+def test_crear_solicitud_con_honeypot_lleno_simula_exito(client):
+    respuesta = enviar(client, referencia_extra="spam")
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["estado"] == "ENVIADA"
+
+
+def test_crear_solicitud_con_honeypot_vacio_guarda(client, repo):
+    enviar(client, referencia_extra="")
+
+    assert len(repo.listar_todas()) == 1
+
+
+def test_crear_solicitud_con_honeypot_lleno_cuenta_para_el_limite(client):
+    enviar(client, referencia_extra="spam")
+    enviar(client, referencia_extra="spam")
+
+    assert enviar(client).status_code == 429

@@ -11,6 +11,7 @@ const MENSAJES = {
   hora_inicial: "Elige una hora",
 };
 const GENERICO = "No pudimos enviar tu solicitud. Revisa tu conexión e inténtalo de nuevo.";
+const DEMASIADOS = "Has enviado muchas solicitudes, intenta más tarde";
 
 function hoyEnBogota() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
@@ -65,6 +66,9 @@ formulario.addEventListener("submit", async (evento) => {
       confirmacion.focus();
     } else if (respuesta.status === 422 || respuesta.status === 400) {
       mostrarErrores((await respuesta.json()).detail);
+    } else if (respuesta.status === 429) {
+      // No se limpia el formulario: el cliente conserva lo que escribió.
+      general.textContent = DEMASIADOS;
     } else {
       general.textContent = GENERICO;
     }

@@ -51,6 +51,13 @@
       <input id="telefono_cliente" name="telefono_cliente" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="error-telefono_cliente">
       <p class="error" id="error-telefono_cliente"></p>
 
+      <!-- Honeypot: un cliente real nunca llena este campo -->
+      <div class="trampa" aria-hidden="true">
+        <label for="referencia_extra">Dejar en blanco</label>
+        <input id="referencia_extra" name="referencia_extra" type="text" tabindex="-1"
+               autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore>
+      </div>
+
       <p class="error" id="error-general" role="alert"></p>
       <button type="submit" id="enviar">Enviar solicitud</button>
     </form>

@@ -27,13 +27,16 @@ from time import monotonic
 from functools import lru_cache
 from application.exceptions import DemasiadosIntentos
 from infrastructure.security.limitador_intentos_en_memoria import LimitadorIntentosEnMemoria
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from domain.exceptions import DatoSolicitudInvalido
 from domain.enum.categoriaservicio import CategoriaServicio
 from domain.enum.tipoelectrodomestico import TipoElectrodomestico
 from pathlib import Path
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles 
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from random import randint
+from domain.entities.solicitud import Solicitud, ZONA_COLOMBIA
+from infrastructure.security.limitador_envios_en_memoria import LimitadorEnviosEnMemoria
 
 
 load_dotenv()
@@ -87,6 +90,7 @@ class SolicitudEntrada(BaseModel):
     hora_inicial: time
     nombre_cliente: str
     telefono_cliente: str
+    referencia_extra: str = ""  # honeypot
 
 
 def obtener_repo_servicios():
@@ -112,6 +116,11 @@ def obtener_hasheador():
 @lru_cache
 def obtener_limitador():
     return LimitadorIntentosEnMemoria(limite=5, espera=900, reloj=monotonic)
+
+
+@lru_cache
+def obtener_limitador_solicitudes():
+    return LimitadorEnviosEnMemoria(limite=10, espera=3600, reloj=monotonic)
 
 
 def obtener_serializador():
@@ -171,6 +180,27 @@ def a_respuesta_servicio(s):
     )
 
 
+def respuesta_senuelo(entrada, ahora):
+    """Simula el éxito para un bot sin guardar nada."""
+    local = ahora.astimezone(ZONA_COLOMBIA)
+    fin = datetime.combine(date.min, entrada.hora_inicial) + timedelta(
+        minutes=Solicitud.DURACION_ESTIMADA_MINUTOS
+    )
+    cuerpo = SolicitudRespuesta(
+        **entrada.model_dump(exclude={"referencia_extra", "tipo_electrodomestico", "tipo_servicio"}),
+        id=randint(100, 9999),
+        id_electrodomestico=None,
+        id_tipo_servicio=None,
+        tipo_electrodomestico=entrada.tipo_electrodomestico.value,
+        tipo_servicio=entrada.tipo_servicio.value,
+        fecha_solicitada=local.date(),
+        hora_solicitada=local.time(),
+        hora_final=fin.time(),
+        estado="ENVIADA",
+    )
+    return JSONResponse(status_code=201, content=cuerpo.model_dump(mode="json"))
+
+
 @app.get("/health")
 def estado():
     return {"estado": "ok"}
@@ -185,9 +215,22 @@ def listar_solicitudes(repo=Depends(obtener_repo_solicitudes)):
 @app.post("/solicitudes", response_model=SolicitudRespuesta, status_code=201)
 def crear_solicitud(
     entrada: SolicitudEntrada,
+    request: Request,
     repo=Depends(obtener_repo_solicitudes),
     reloj=Depends(obtener_reloj),
+    limitador=Depends(obtener_limitador_solicitudes),
 ):
+    ip = request.client.host
+    if limitador.esta_bloqueada(ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Has enviado muchas solicitudes, intenta más tarde",
+            headers={"Retry-After": str(limitador.segundos_restantes(ip))},
+        )
+    if entrada.referencia_extra:
+        limitador.registrar_fallo(ip)
+        return respuesta_senuelo(entrada, reloj())
+
     dto = SolicitudDTO(
         id=None,
         tipo_electrodomestico=entrada.tipo_electrodomestico,
@@ -204,6 +247,7 @@ def crear_solicitud(
         raise HTTPException(status_code=422, detail={"campo": error.campo, "mensaje": str(error)})
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))
+    limitador.registrar_fallo(ip)
     return a_respuesta(solicitud)
 
 
@@ -298,6 +342,7 @@ def login(
 def logout(response: Response):
     response.delete_cookie(key="session")
     return {"mensaje": "Sesión cerrada"}
+
 
 CARPETA_WEB = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=CARPETA_WEB), name="static")

@@ -1,6 +1,6 @@
 from application.interfaces.hasheador_password import HasheadorPassword
+from application.interfaces.hasheador_password import HasheadorPassword
 from application.interfaces.limitador_intentos import LimitadorIntentos
-
 
 class HasheadorFalso(HasheadorPassword):
     def hashear(self, password):
@@ -8,17 +8,7 @@ class HasheadorFalso(HasheadorPassword):
 
     def verificar(self, password, password_hash):
         return password_hash == self.hashear(password)
-
-class RelojFalso:
-    def __init__(self):
-        self.segundos = 0
-
-    def __call__(self):
-        return self.segundos
     
-    def avanzar(self, segundos):
-        self.segundos += segundos
-
 
 class LimitadorFalso(LimitadorIntentos):
     def __init__(self, limite, espera, reloj):
@@ -44,3 +34,14 @@ class LimitadorFalso(LimitadorIntentos):
     def reiniciar(self, clave):
         self.fallos.pop(clave, None)
         self.bloqueado_desde.pop(clave, None)
+
+
+class RelojFalso:
+    def __init__(self):
+        self.segundos = 0
+
+    def __call__(self):
+        return self.segundos
+
+    def avanzar(self, segundos):
+        self.segundos += segundos
