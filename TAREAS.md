@@ -103,10 +103,6 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 
 ## ⏳ Tareas Pendientes
 ### 📝 Formulario del cliente
-- [ ] **#3** Página del formulario servida por la propia API (electrodoméstico, problema, día, hora, nombre y teléfono):
-  - [ ] Mensaje de confirmación al enviar
-  - [ ] Mensajes claros de error
-  - [ ] Que se vea bien desde el celular
 - [ ] **#4** Protección contra basura en el formulario público: límite de envíos por dirección y campo oculto trampa (honeypot)
 - [ ] **#5** Aviso de datos personales en el formulario, diciendo para qué se usan el nombre y el teléfono
 - [ ] **#6** Tests: el formulario envía bien, rechaza datos inválidos y la solicitud queda guardada
@@ -177,7 +173,7 @@ Roadmap de implementación organizado por fases. Se actualiza a medida que se co
 ```
 Tests: 185 pasando
 Login para tu papá: 8 de 8 puntos completos
-Formulario cliente: 2 de 6 puntos
+Formulario cliente: 3 de 6 puntos
 ```
 
 ### Desglose por capa (las capas originales)
