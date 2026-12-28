@@ -2,6 +2,8 @@ import re
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from domain.enum.categoriaservicio import CategoriaServicio
+from domain.enum.tipoelectrodomestico import TipoElectrodomestico
 from domain.enum.estadosolicitud import EstadoSolicitud
 from domain.exceptions import DatoSolicitudInvalido
 
@@ -35,7 +37,8 @@ class Solicitud:
     def __init__(self, id, id_electrodomestico, id_tipo_servicio, problema,
                  fecha_solicitada, hora_solicitada, fecha, hora_inicial,
                  estado=EstadoSolicitud.ENVIADA, nombre_cliente=None,
-                 telefono_cliente=None):
+                 telefono_cliente=None, tipo_electrodomestico=None,
+                 tipo_servicio=None):
         if not (time(7, 0) <= hora_inicial <= time(15, 0)):
             raise DatoSolicitudInvalido(
                 "hora_inicial",
@@ -57,10 +60,21 @@ class Solicitud:
         self.estado = estado
         self.nombre_cliente = nombre_cliente
         self.telefono_cliente = telefono_cliente
+        self.tipo_electrodomestico = tipo_electrodomestico
+        self.tipo_servicio = tipo_servicio
 
     @classmethod
     def nueva(cls, *, ahora, fecha, hora_inicial, problema,
-              nombre_cliente, telefono_cliente, **datos):
+              nombre_cliente, telefono_cliente,
+              tipo_electrodomestico, tipo_servicio, **datos):
+        if not isinstance(tipo_electrodomestico, TipoElectrodomestico):
+            raise DatoSolicitudInvalido(
+                "tipo_electrodomestico", "Selecciona un electrodoméstico válido"
+            )
+        if not isinstance(tipo_servicio, CategoriaServicio):
+            raise DatoSolicitudInvalido(
+                "tipo_servicio", "Selecciona un tipo de servicio válido"
+            )
         problema = _validar_texto("problema", "El problema", problema, 10, 500)
         nombre = _validar_texto(
             "nombre_cliente", "El nombre del cliente", nombre_cliente, 2, 200
@@ -80,6 +94,8 @@ class Solicitud:
         _validar_agenda(fecha, hora_inicial, ahora_local)
 
         return cls(
+            tipo_electrodomestico=tipo_electrodomestico,
+            tipo_servicio=tipo_servicio,
             problema=problema,
             nombre_cliente=nombre,
             telefono_cliente=telefono[-10:],

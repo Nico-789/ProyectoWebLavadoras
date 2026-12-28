@@ -4,6 +4,7 @@ from itsdangerous import URLSafeTimedSerializer
 from infrastructure.repositories.in_memory_solicitud_repository import InMemorySolicitudRepository
 from infrastructure.repositories.in_memory_servicio_repository import InMemoryServicioRepository
 from itsdangerous import TimestampSigner
+from datetime import date, timedelta
 from presentation.api.main import (
     app,
     obtener_serializador,
@@ -83,10 +84,10 @@ def test_health_sin_sesion_responde_200(cliente_sin_sesion):
 
 def test_crear_solicitud_sin_sesion_responde_201(cliente_sin_sesion):
     cuerpo = {
-        "id_electrodomestico": 1,
-        "id_tipo_servicio": 1,
+        "tipo_electrodomestico": "lavadora",
+        "tipo_servicio": "reparacion",
         "problema": "No centrifuga",
-        "fecha": "2026-11-20",
+        "fecha": (date.today() + timedelta(days=1)).isoformat(),
         "hora_inicial": "08:00:00",
         "nombre_cliente": "Ana Pérez",
         "telefono_cliente": "3001234567",

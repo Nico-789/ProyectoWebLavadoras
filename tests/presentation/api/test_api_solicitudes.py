@@ -2,17 +2,20 @@ from datetime import date, datetime, time, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-
-from domain.entities.solicitud import Solicitud
-from infrastructure.repositories.in_memory_solicitud_repository import InMemorySolicitudRepository
-from presentation.api.main import app, obtener_repo_solicitudes
-from domain.enum.estadosolicitud import EstadoSolicitud
-from presentation.api.main import app, obtener_repo_servicios, obtener_repo_solicitudes
-from infrastructure.repositories.in_memory_servicio_repository import InMemoryServicioRepository
-from domain.entities.servicio import Servicio
-from domain.enum.estadoservicio import estadoServicio
 from itsdangerous import URLSafeTimedSerializer
-from presentation.api.main import obtener_serializador
+
+from domain.entities.servicio import Servicio
+from domain.entities.solicitud import Solicitud
+from domain.enum.estadoservicio import estadoServicio
+from domain.enum.estadosolicitud import EstadoSolicitud
+from infrastructure.repositories.in_memory_servicio_repository import InMemoryServicioRepository
+from infrastructure.repositories.in_memory_solicitud_repository import InMemorySolicitudRepository
+from presentation.api.main import (
+    app,
+    obtener_repo_servicios,
+    obtener_repo_solicitudes,
+    obtener_serializador,
+)
 
 
 @pytest.fixture
@@ -35,6 +38,24 @@ def client(repo, repo_servicio):
     yield cliente
     app.dependency_overrides.clear()
 
+
+def manana():
+    return (date.today() + timedelta(days=1)).isoformat()
+
+
+def cuerpo_solicitud(**cambios):
+    datos = {
+        "tipo_electrodomestico": "lavadora",
+        "tipo_servicio": "reparacion",
+        "problema": "No centrifuga",
+        "fecha": manana(),
+        "hora_inicial": "08:00:00",
+        "nombre_cliente": "Ana Pérez",
+        "telefono_cliente": "3001234567",
+    }
+    return {**datos, **cambios}
+
+
 def test_health_responde_ok(client):
     respuesta = client.get("/health")
 
@@ -43,16 +64,7 @@ def test_health_responde_ok(client):
 
 
 def test_listar_solicitudes_devuelve_las_guardadas(client, repo):
-    repo.guardar(Solicitud(
-        id=1,
-        id_electrodomestico=1,
-        id_tipo_servicio=1,
-        problema="No centrifuga",
-        fecha_solicitada=date.today(),
-        hora_solicitada=time(10, 0),
-        fecha=date.today(),
-        hora_inicial=time(8, 0),
-    ))
+    repo.guardar(crear_solicitud(id=1))
 
     respuesta = client.get("/solicitudes")
 
@@ -62,21 +74,12 @@ def test_listar_solicitudes_devuelve_las_guardadas(client, repo):
 
 
 def test_crear_solicitud_devuelve_201_y_asigna_id(client, repo):
-    cuerpo = {
-        "id_electrodomestico": 1,
-        "id_tipo_servicio": 1,
-        "problema": "No centrifuga",
-        "fecha": "2026-11-20",
-        "hora_inicial": "08:00:00",
-        "nombre_cliente": "Ana Pérez",
-        "telefono_cliente": "3001234567",
-    }
-
-    respuesta = client.post("/solicitudes", json=cuerpo)
+    respuesta = client.post("/solicitudes", json=cuerpo_solicitud())
 
     assert respuesta.status_code == 201
     assert respuesta.json()["estado"] == "ENVIADA"
     assert repo.obtener_por_id(respuesta.json()["id"]) is not None
+
 
 def crear_solicitud(id, estado=EstadoSolicitud.ENVIADA):
     return Solicitud(
@@ -90,6 +93,7 @@ def crear_solicitud(id, estado=EstadoSolicitud.ENVIADA):
         hora_inicial=time(8, 0),
         estado=estado,
     )
+
 
 def test_rechazar_solicitud_en_revision_devuelve_estado_rechazada(client, repo):
     repo.guardar(crear_solicitud(id=1, estado=EstadoSolicitud.EN_REVISION))
@@ -112,6 +116,7 @@ def test_rechazar_solicitud_ya_rechazada_devuelve_conflicto(client, repo):
     respuesta = client.post("/solicitudes/1/rechazar")
 
     assert respuesta.status_code == 409
+
 
 def test_convertir_solicitud_en_revision_crea_un_servicio_pendiente(client, repo, repo_servicio):
     repo.guardar(crear_solicitud(id=1, estado=EstadoSolicitud.EN_REVISION))
@@ -137,8 +142,9 @@ def test_convertir_solicitud_sin_revisar_devuelve_conflicto(client, repo):
 
     assert respuesta.status_code == 409
 
+
 def crear_servicio(id, problema="No centrifuga", estado=estadoServicio.PENDIENTE,
-    fecha_hora_inicio=datetime(2026, 8, 27, 10, 0)):
+                   fecha_hora_inicio=datetime(2026, 8, 27, 10, 0)):
     return Servicio(
         id=id,
         id_electrodomestico=1,
@@ -206,36 +212,18 @@ def test_mostrar_citas_hoy_devuelve_solo_los_servicios_de_hoy(client, repo_servi
     assert len(respuesta.json()) == 1
     assert respuesta.json()[0]["problema"] == "Hoy"
 
-def test_crear_solicitud_con_hora_inicial_fuera_de_horario_devuelve_422(client,repo):
-    cuerpo = {
-        "id_electrodomestico": 1,
-        "id_tipo_servicio": 1,
-        "problema": "No centrifuga",
-        "fecha": "2026-11-20",
-        "hora_inicial": "06:59:00",
-        "nombre_cliente": "Ana Pérez",
-        "telefono_cliente": "3001234567",
-    }
 
-    respuesta = client.post("/solicitudes", json=cuerpo)
+def test_crear_solicitud_con_hora_inicial_fuera_de_horario_devuelve_422(client, repo):
+    respuesta = client.post("/solicitudes", json=cuerpo_solicitud(hora_inicial="06:59:00"))
 
     assert respuesta.status_code == 422
     detalle = respuesta.json()["detail"]
     assert detalle["campo"] == "hora_inicial"
     assert "entre las 7 am y las 3 pm" in detalle["mensaje"]
 
-def test_crear_solicitud_con_fecha_pasada_devuelve_422_indicando_el_campo(client):
-    cuerpo = {
-        "id_electrodomestico": 1,
-        "id_tipo_servicio": 1,
-        "problema": "No centrifuga",
-        "fecha": "2026-01-04",
-        "hora_inicial": "08:00:00",
-        "nombre_cliente": "Ana Pérez",
-        "telefono_cliente": "3001234567",
-    }
 
-    respuesta = client.post("/solicitudes", json=cuerpo)
+def test_crear_solicitud_con_fecha_pasada_devuelve_422_indicando_el_campo(client):
+    respuesta = client.post("/solicitudes", json=cuerpo_solicitud(fecha="2026-01-04"))
 
     assert respuesta.status_code == 422
     assert respuesta.json()["detail"]["campo"] == "fecha"

@@ -1,12 +1,15 @@
 from dataclasses import dataclass
 from datetime import date, time
 
+from domain.enum.categoriaservicio import CategoriaServicio
+from domain.enum.tipoelectrodomestico import TipoElectrodomestico
+
 
 @dataclass
 class SolicitudDTO:
     id: int
-    id_electrodomestico: int
-    id_tipo_servicio: int
+    tipo_electrodomestico: TipoElectrodomestico
+    tipo_servicio: CategoriaServicio
     problema: str
     fecha: date
     hora_inicial: time

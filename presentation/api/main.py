@@ -29,6 +29,8 @@ from application.exceptions import DemasiadosIntentos
 from infrastructure.security.limitador_intentos_en_memoria import LimitadorIntentosEnMemoria
 from datetime import date, datetime, time, timezone
 from domain.exceptions import DatoSolicitudInvalido
+from domain.enum.categoriaservicio import CategoriaServicio
+from domain.enum.tipoelectrodomestico import TipoElectrodomestico
 
 load_dotenv()
 
@@ -37,8 +39,10 @@ app = FastAPI(title="Lavadoras API")
 
 class SolicitudRespuesta(BaseModel):
     id: int
-    id_electrodomestico: int
-    id_tipo_servicio: int
+    id_electrodomestico: int | None
+    id_tipo_servicio: int | None
+    tipo_electrodomestico: str | None
+    tipo_servicio: str | None
     problema: str
     fecha_solicitada: date
     hora_solicitada: time
@@ -52,8 +56,10 @@ class SolicitudRespuesta(BaseModel):
 
 class ServicioRespuesta(BaseModel):
     id: int
-    id_electrodomestico: int
-    id_tipo_servicio: int
+    id_electrodomestico: int | None
+    id_tipo_servicio: int | None
+    tipo_electrodomestico: str | None
+    tipo_servicio: str | None
     problema: str
     fecha_hora_inicio: datetime
     fecha_hora_fin: datetime
@@ -70,8 +76,8 @@ class LoginEntrada(BaseModel):
 
 
 class SolicitudEntrada(BaseModel):
-    id_electrodomestico: int
-    id_tipo_servicio: int
+    tipo_electrodomestico: TipoElectrodomestico
+    tipo_servicio: CategoriaServicio
     problema: str
     fecha: date
     hora_inicial: time
@@ -129,6 +135,8 @@ def a_respuesta(s):
         id=s.id,
         id_electrodomestico=s.id_electrodomestico,
         id_tipo_servicio=s.id_tipo_servicio,
+        tipo_electrodomestico=s.tipo_electrodomestico.value if s.tipo_electrodomestico else None,
+        tipo_servicio=s.tipo_servicio.value if s.tipo_servicio else None,
         problema=s.problema,
         fecha_solicitada=s.fecha_solicitada,
         hora_solicitada=s.hora_solicitada,
@@ -146,6 +154,8 @@ def a_respuesta_servicio(s):
         id=s.id,
         id_electrodomestico=s.id_electrodomestico,
         id_tipo_servicio=s.id_tipo_servicio,
+        tipo_electrodomestico=s.tipo_electrodomestico.value if s.tipo_electrodomestico else None,
+        tipo_servicio=s.tipo_servicio.value if s.tipo_servicio else None,
         problema=s.problema,
         fecha_hora_inicio=s.fecha_hora_inicio,
         fecha_hora_fin=s.fecha_hora_fin,
@@ -176,8 +186,8 @@ def crear_solicitud(
 ):
     dto = SolicitudDTO(
         id=None,
-        id_electrodomestico=entrada.id_electrodomestico,
-        id_tipo_servicio=entrada.id_tipo_servicio,
+        tipo_electrodomestico=entrada.tipo_electrodomestico,
+        tipo_servicio=entrada.tipo_servicio,
         problema=entrada.problema,
         fecha=entrada.fecha,
         hora_inicial=entrada.hora_inicial,

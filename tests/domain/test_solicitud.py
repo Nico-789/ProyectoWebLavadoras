@@ -5,6 +5,8 @@ from datetime import date, time
 from domain.exceptions import DatoSolicitudInvalido
 from datetime import date, datetime, time, timezone
 from zoneinfo import ZoneInfo
+from domain.enum.categoriaservicio import CategoriaServicio
+from domain.enum.tipoelectrodomestico import TipoElectrodomestico
 
 AHORA = datetime(2026, 1, 5, 10, 0, tzinfo=ZoneInfo("America/Bogota"))
 
@@ -116,10 +118,11 @@ def test_solicitud_sin_hora_final_calcula_hora_final_sumando_60_minutos(datos_so
 
 def crear(**cambios):
     datos = dict(id=None, id_electrodomestico=1, id_tipo_servicio=1, problema="No centrifuga",
-                fecha_solicitada=date(2026, 1, 5), hora_solicitada=time(7, 0),
-                fecha=date(2026, 1, 6), hora_inicial=time(8, 0),
-                nombre_cliente="Ana Pérez", telefono_cliente="3001234567")
+                 tipo_electrodomestico=TipoElectrodomestico.LAVADORA, tipo_servicio=CategoriaServicio.REPARACION,  # nueva
+                 ahora=AHORA, fecha=date(2026, 1, 6), hora_inicial=time(8, 0),
+                 nombre_cliente="Ana Pérez", telefono_cliente="3001234567")
     return Solicitud.nueva(**{**datos, **cambios})
+
 
 @pytest.mark.parametrize("telefono", ["3001234567", "300 123-4567", "+57 300 123 4567", " +573001234567 "])
 def test_nueva_solicitud_con_telefono_valido_lo_guarda_normalizado(telefono):
@@ -170,7 +173,9 @@ def test_nueva_solicitud_con_longitud_en_el_limite_guarda_el_texto(campo, valor)
 def crear(**cambios):
     datos = dict(id=None, id_electrodomestico=1, id_tipo_servicio=1, problema="No centrifuga",
                  ahora=AHORA, fecha=date(2026, 1, 6), hora_inicial=time(8, 0),
-                 nombre_cliente="Ana Pérez", telefono_cliente="3001234567")
+                 nombre_cliente="Ana Pérez", telefono_cliente="3001234567",
+                 tipo_electrodomestico=TipoElectrodomestico.LAVADORA,
+                 tipo_servicio=CategoriaServicio.REPARACION)
     return Solicitud.nueva(**{**datos, **cambios})
 
 

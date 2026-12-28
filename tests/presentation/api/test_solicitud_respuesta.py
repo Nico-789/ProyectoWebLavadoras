@@ -14,6 +14,7 @@ def solicitud():
         fecha=date(2026, 12, 28), hora_inicial=time(10, 0), hora_final=time(11, 0),
         estado=SimpleNamespace(name="ENVIADA"),
         nombre_cliente="Ana", telefono_cliente="3001234567",
+        tipo_electrodomestico=None, tipo_servicio=None,
     )
 
 

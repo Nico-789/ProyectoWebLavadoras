@@ -7,7 +7,8 @@ from application.dto.solicitud_dto import SolicitudDTO
 from application.use_cases.crear_solicitud import CrearSolicitud
 from domain.enum.estadosolicitud import EstadoSolicitud
 from infrastructure.repositories.in_memory_solicitud_repository import InMemorySolicitudRepository
-
+from domain.enum.categoriaservicio import CategoriaServicio
+from domain.enum.tipoelectrodomestico import TipoElectrodomestico
 
 @pytest.fixture
 def repo():
@@ -21,7 +22,10 @@ def crear_solicitud(repo):
 
 
 def dto(**cambios):
-    datos = dict(id=1, id_electrodomestico=1, id_tipo_servicio=1, problema="No centrifuga",
+    datos = dict(id=1,
+    tipo_electrodomestico=TipoElectrodomestico.LAVADORA,
+    tipo_servicio=CategoriaServicio.REPARACION,
+    problema="No centrifuga",
     fecha=date(2026, 1, 6), hora_inicial=time(8, 0),
     nombre_cliente="Ana Pérez", telefono_cliente="3001234567")
     return SolicitudDTO(**{**datos, **cambios})

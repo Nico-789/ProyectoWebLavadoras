@@ -23,6 +23,8 @@ class ConvertirSolicitudEnServicio:
             id_electrodomestico=solicitud.id_electrodomestico,
             id_tipo_servicio=solicitud.id_tipo_servicio,
             problema=solicitud.problema,
+            tipo_electrodomestico=solicitud.tipo_electrodomestico,
+            tipo_servicio=solicitud.tipo_servicio,
             fecha_hora_inicio=datetime.combine(solicitud.fecha, solicitud.hora_inicial),
         )
 

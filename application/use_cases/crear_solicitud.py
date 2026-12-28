@@ -12,8 +12,10 @@ class CrearSolicitud:
         solicitud = Solicitud.nueva(
             ahora=self.ahora(),
             id=dto.id,
-            id_electrodomestico=dto.id_electrodomestico,
-            id_tipo_servicio=dto.id_tipo_servicio,
+            id_electrodomestico=None,
+            id_tipo_servicio=None,
+            tipo_electrodomestico=dto.tipo_electrodomestico,
+            tipo_servicio=dto.tipo_servicio,
             problema=dto.problema,
             fecha=dto.fecha,
             hora_inicial=dto.hora_inicial,

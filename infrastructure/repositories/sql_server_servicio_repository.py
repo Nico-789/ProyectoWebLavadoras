@@ -2,6 +2,8 @@ from datetime import datetime
 
 import pyodbc
 
+from domain.enum.categoriaservicio import CategoriaServicio
+from domain.enum.tipoelectrodomestico import TipoElectrodomestico
 from domain.entities.servicio import Servicio
 from domain.enum.estadoservicio import estadoServicio
 from domain.repositories.servicio_repository import ServicioRepository
@@ -19,6 +21,13 @@ class SqlServerServicioRepository(ServicioRepository):
             problema=fila.problema,
             fecha_hora_inicio=fila.fecha_hora_inicio,
             estado=estadoServicio[fila.estado],
+            tipo_electrodomestico=(
+                TipoElectrodomestico(fila.tipo_electrodomestico)
+                if fila.tipo_electrodomestico else None
+            ),
+            tipo_servicio=(
+                CategoriaServicio(fila.tipo_servicio) if fila.tipo_servicio else None
+            ),
         )
         servicio.duracion_estimada = fila.duracion_estimada
         servicio.fecha_hora_fin = fila.fecha_hora_fin
@@ -34,9 +43,10 @@ class SqlServerServicioRepository(ServicioRepository):
                 cursor = conexion.execute(
                     "INSERT INTO Servicio (id_electrodomestico, id_tipo_servicio, problema, "
                     "fecha_hora_inicio, fecha_hora_fin, duracion_estimada, "
-                    "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado) "
+                    "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado, "
+                    "tipo_electrodomestico, tipo_servicio) "
                     "OUTPUT INSERTED.id "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         servicio.id_electrodomestico,
                         servicio.id_tipo_servicio,
@@ -48,6 +58,8 @@ class SqlServerServicioRepository(ServicioRepository):
                         servicio.fecha_hora_fin_real,
                         servicio.duracion_real,
                         servicio.estado.name,
+                        servicio.tipo_electrodomestico.value if servicio.tipo_electrodomestico else None,
+                        servicio.tipo_servicio.value if servicio.tipo_servicio else None,
                     ),
                 )
                 servicio.id = cursor.fetchone()[0]
@@ -56,7 +68,8 @@ class SqlServerServicioRepository(ServicioRepository):
                     "UPDATE Servicio SET id_electrodomestico = ?, id_tipo_servicio = ?, "
                     "problema = ?, fecha_hora_inicio = ?, fecha_hora_fin = ?, "
                     "duracion_estimada = ?, fecha_hora_inicio_real = ?, "
-                    "fecha_hora_fin_real = ?, duracion_real = ?, estado = ? "
+                    "fecha_hora_fin_real = ?, duracion_real = ?, estado = ?, "
+                    "tipo_electrodomestico = ?, tipo_servicio = ? "
                     "WHERE id = ?",
                     (
                         servicio.id_electrodomestico,
@@ -69,6 +82,8 @@ class SqlServerServicioRepository(ServicioRepository):
                         servicio.fecha_hora_fin_real,
                         servicio.duracion_real,
                         servicio.estado.name,
+                        servicio.tipo_electrodomestico.value if servicio.tipo_electrodomestico else None,
+                        servicio.tipo_servicio.value if servicio.tipo_servicio else None,
                         servicio.id,
                     ),
                 )
@@ -81,7 +96,7 @@ class SqlServerServicioRepository(ServicioRepository):
             cursor = conexion.cursor()
             cursor.execute(
                 "SELECT id, id_electrodomestico, id_tipo_servicio, problema, "
-                "fecha_hora_inicio, duracion_estimada, fecha_hora_fin, fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado "
+                "fecha_hora_inicio, duracion_estimada, fecha_hora_fin, fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado, tipo_electrodomestico, tipo_servicio "
                 "FROM Servicio WHERE id = ?",
                 (id,),
             )
@@ -96,7 +111,7 @@ class SqlServerServicioRepository(ServicioRepository):
             cursor.execute(
                 "SELECT id, id_electrodomestico, id_tipo_servicio, problema, "
                 "fecha_hora_inicio, fecha_hora_fin, duracion_estimada, "
-                "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado "
+                "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado, tipo_electrodomestico, tipo_servicio "
                 "FROM Servicio ORDER BY fecha_hora_inicio"
             )
             filas = cursor.fetchall()
@@ -108,7 +123,7 @@ class SqlServerServicioRepository(ServicioRepository):
             cursor.execute(
                 "SELECT id, id_electrodomestico, id_tipo_servicio, problema, "
                 "fecha_hora_inicio, fecha_hora_fin, duracion_estimada, "
-                "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado "
+                "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado, tipo_electrodomestico, tipo_servicio "
                 "FROM Servicio WHERE estado = ?",
                 (estado.name,),
             )
@@ -121,7 +136,7 @@ class SqlServerServicioRepository(ServicioRepository):
             cursor.execute(
                 "SELECT id, id_electrodomestico, id_tipo_servicio, problema, "
                 "fecha_hora_inicio, fecha_hora_fin, duracion_estimada, "
-                "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado "
+                "fecha_hora_inicio_real, fecha_hora_fin_real, duracion_real, estado, tipo_electrodomestico, tipo_servicio "
                 "FROM Servicio WHERE fecha_hora_inicio >= ? AND fecha_hora_inicio <= ? "
                 "ORDER BY fecha_hora_inicio",
                 (fecha_hora_inicio, fecha_hora_fin),

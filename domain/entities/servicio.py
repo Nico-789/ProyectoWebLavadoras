@@ -10,12 +10,16 @@ class Servicio:
         id_tipo_servicio,
         problema,
         fecha_hora_inicio,
-        estado=estadoServicio.PENDIENTE
+        estado=estadoServicio.PENDIENTE,
+        tipo_electrodomestico=None,
+        tipo_servicio=None
     ):
         self.id = id
         self.id_electrodomestico = id_electrodomestico
         self.id_tipo_servicio = id_tipo_servicio
         self.problema = problema
+        self.tipo_electrodomestico = tipo_electrodomestico
+        self.tipo_servicio = tipo_servicio
         self.fecha_hora_inicio = fecha_hora_inicio
 
         self.duracion_estimada = 60
