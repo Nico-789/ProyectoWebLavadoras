@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solicitar servicio técnico</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+  <link rel="stylesheet" href="/static/estilos.css">
+</head>
+<body>
+  <header>
+    <h1>Solicita tu servicio técnico</h1>
+    <p>Lavadoras, neveras y hornos. Atendemos desde las 7:00 a. m.; la última cita empieza a las 3:00 p. m.</p>
+  </header>
+  <main>
+    <form id="formulario" novalidate>
+      <label for="tipo_electrodomestico">Electrodoméstico</label>
+      <select id="tipo_electrodomestico" name="tipo_electrodomestico" aria-describedby="error-tipo_electrodomestico">
+        <option value="">Elige uno</option>
+        <option value="lavadora">Lavadora</option>
+        <option value="nevera">Nevera</option>
+        <option value="horno">Horno</option>
+      </select>
+      <p class="error" id="error-tipo_electrodomestico"></p>
+
+      <label for="tipo_servicio">Tipo de servicio</label>
+      <select id="tipo_servicio" name="tipo_servicio" aria-describedby="error-tipo_servicio">
+        <option value="">Elige uno</option>
+        <option value="reparacion">Reparación</option>
+        <option value="mantenimiento">Mantenimiento</option>
+      </select>
+      <p class="error" id="error-tipo_servicio"></p>
+
+      <label for="problema">¿Qué le pasa?</label>
+      <textarea id="problema" name="problema" rows="4" aria-describedby="error-problema"></textarea>
+      <p class="error" id="error-problema"></p>
+
+      <label for="fecha">Día</label>
+      <input id="fecha" name="fecha" type="date" aria-describedby="error-fecha">
+      <p class="error" id="error-fecha"></p>
+
+      <label for="hora_inicial">Hora (entre 7:00 a. m. y 3:00 p. m.)</label>
+      <input id="hora_inicial" name="hora_inicial" type="time" min="07:00" max="15:00" aria-describedby="error-hora_inicial">
+      <p class="error" id="error-hora_inicial"></p>
+
+      <label for="nombre_cliente">Tu nombre</label>
+      <input id="nombre_cliente" name="nombre_cliente" type="text" autocomplete="name" aria-describedby="error-nombre_cliente">
+      <p class="error" id="error-nombre_cliente"></p>
+
+      <label for="telefono_cliente">Celular con WhatsApp</label>
+      <input id="telefono_cliente" name="telefono_cliente" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="error-telefono_cliente">
+      <p class="error" id="error-telefono_cliente"></p>
+
+      <p class="error" id="error-general" role="alert"></p>
+      <button type="submit" id="enviar">Enviar solicitud</button>
+    </form>
+
+    <section id="confirmacion" tabindex="-1" hidden>
+      <h2>Solicitud enviada</h2>
+      <p>Te contactaremos por WhatsApp al número que dejaste.</p>
+      <button type="button" id="otra">Enviar otra solicitud</button>
+    </section>
+  </main>
+  <script src="/static/solicitar.js"></script>
+</body>
+</html>

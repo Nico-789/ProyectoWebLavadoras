@@ -31,6 +31,10 @@ from datetime import date, datetime, time, timezone
 from domain.exceptions import DatoSolicitudInvalido
 from domain.enum.categoriaservicio import CategoriaServicio
 from domain.enum.tipoelectrodomestico import TipoElectrodomestico
+from pathlib import Path
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles 
+
 
 load_dotenv()
 
@@ -294,3 +298,11 @@ def login(
 def logout(response: Response):
     response.delete_cookie(key="session")
     return {"mensaje": "Sesión cerrada"}
+
+CARPETA_WEB = Path(__file__).parent / "web"
+app.mount("/static", StaticFiles(directory=CARPETA_WEB), name="static")
+
+
+@app.get("/solicitar", include_in_schema=False)
+def pagina_solicitar():
+    return FileResponse(CARPETA_WEB / "solicitar.html")
