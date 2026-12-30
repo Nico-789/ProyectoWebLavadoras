@@ -10,6 +10,7 @@ from infrastructure.repositories.in_memory_solicitud_repository import InMemoryS
 from domain.enum.categoriaservicio import CategoriaServicio
 from domain.enum.tipoelectrodomestico import TipoElectrodomestico
 
+
 @pytest.fixture
 def repo():
     return InMemorySolicitudRepository()
@@ -22,12 +23,17 @@ def crear_solicitud(repo):
 
 
 def dto(**cambios):
-    datos = dict(id=1,
-    tipo_electrodomestico=TipoElectrodomestico.LAVADORA,
-    tipo_servicio=CategoriaServicio.REPARACION,
-    problema="No centrifuga",
-    fecha=date(2026, 1, 6), hora_inicial=time(8, 0),
-    nombre_cliente="Ana Pérez", telefono_cliente="3001234567")
+    datos = dict(
+        id=1,
+        tipo_electrodomestico=TipoElectrodomestico.LAVADORA,
+        tipo_servicio=CategoriaServicio.REPARACION,
+        problema="No centrifuga",
+        fecha=date(2026, 1, 6),
+        hora_inicial=time(8, 0),
+        nombre_cliente="Ana Pérez",
+        telefono_cliente="3001234567",
+        acepta_datos=True,
+    )
     return SolicitudDTO(**{**datos, **cambios})
 
 

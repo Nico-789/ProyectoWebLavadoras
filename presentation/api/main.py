@@ -91,6 +91,7 @@ class SolicitudEntrada(BaseModel):
     nombre_cliente: str
     telefono_cliente: str
     referencia_extra: str = ""  # honeypot
+    acepta_datos: bool = False
 
 
 def obtener_repo_servicios():
@@ -187,7 +188,7 @@ def respuesta_senuelo(entrada, ahora):
         minutes=Solicitud.DURACION_ESTIMADA_MINUTOS
     )
     cuerpo = SolicitudRespuesta(
-        **entrada.model_dump(exclude={"referencia_extra", "tipo_electrodomestico", "tipo_servicio"}),
+        **entrada.model_dump(exclude={"referencia_extra", "tipo_electrodomestico", "tipo_servicio", "acepta_datos"}),
         id=randint(100, 9999),
         id_electrodomestico=None,
         id_tipo_servicio=None,
@@ -240,6 +241,7 @@ def crear_solicitud(
         hora_inicial=entrada.hora_inicial,
         nombre_cliente=entrada.nombre_cliente,
         telefono_cliente=entrada.telefono_cliente,
+        acepta_datos=entrada.acepta_datos,
     )
     try:
         solicitud = CrearSolicitud(repo, reloj).ejecutar(dto)
@@ -351,3 +353,8 @@ app.mount("/static", StaticFiles(directory=CARPETA_WEB), name="static")
 @app.get("/solicitar", include_in_schema=False)
 def pagina_solicitar():
     return FileResponse(CARPETA_WEB / "solicitar.html")
+
+
+@app.get("/privacidad", include_in_schema=False)
+def pagina_privacidad():
+    return FileResponse(CARPETA_WEB / "privacidad.html")

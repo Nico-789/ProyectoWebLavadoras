@@ -28,6 +28,7 @@ def datos():
         "tipo_electrodomestico": "lavadora", "tipo_servicio": "reparacion",
         "problema": "No enciende desde ayer", "fecha": "2026-12-28", "hora_inicial": "10:00",
         "nombre_cliente": "Ana", "telefono_cliente": "3001234567",
+        "acepta_datos": True,
     }
 
 

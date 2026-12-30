@@ -91,8 +91,10 @@ def test_crear_solicitud_sin_sesion_responde_201(cliente_sin_sesion):
         "hora_inicial": "08:00:00",
         "nombre_cliente": "Ana Pérez",
         "telefono_cliente": "3001234567",
+        "acepta_datos": True
     }
 
     respuesta = cliente_sin_sesion.post("/solicitudes", json=cuerpo)
 
     assert respuesta.status_code == 201
+    

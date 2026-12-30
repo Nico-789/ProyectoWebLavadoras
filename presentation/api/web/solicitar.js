@@ -58,7 +58,11 @@ formulario.addEventListener("submit", async (evento) => {
     const respuesta = await fetch("/solicitudes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(new FormData(formulario))),
+      body: JSON.stringify({
+        ...Object.fromEntries(new FormData(formulario)),
+        // FormData omite la casilla sin marcar; el servidor espera un booleano.
+        acepta_datos: formulario.elements.acepta_datos.checked,
+      }),
     });
     if (respuesta.ok) {
       formulario.hidden = true;

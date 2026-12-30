@@ -15,3 +15,4 @@ class SolicitudDTO:
     hora_inicial: time
     nombre_cliente: str
     telefono_cliente: str
+    acepta_datos: bool = False

@@ -21,6 +21,7 @@ class CrearSolicitud:
             hora_inicial=dto.hora_inicial,
             nombre_cliente=dto.nombre_cliente,
             telefono_cliente=dto.telefono_cliente,
+            acepta_datos=dto.acepta_datos
         )
         self.solicitud_repository.guardar(solicitud)
         return solicitud

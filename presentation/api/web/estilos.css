@@ -14,3 +14,8 @@ button:disabled { opacity: .6; cursor: wait; }
 :focus-visible { outline: 3px solid #0b4f6c; outline-offset: 2px; }
 /* Honeypot: fuera de pantalla para que las personas no lo vean */
 .trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.aviso { font-size: 1rem; }
+.autorizacion { display: flex; gap: .75rem; align-items: flex-start; }
+.autorizacion input { flex: none; width: 1.75rem; height: 1.75rem; min-height: 0; margin: 0; padding: 0; }
+.autorizacion input[aria-invalid="true"] { outline: 3px solid #a4161a; }
+.autorizacion label { font-weight: 400; margin: 0; }

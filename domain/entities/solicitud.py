@@ -8,6 +8,7 @@ from domain.enum.estadosolicitud import EstadoSolicitud
 from domain.exceptions import DatoSolicitudInvalido
 
 ZONA_COLOMBIA = ZoneInfo("America/Bogota")
+VERSION_AVISO = "1.0"
 
 
 def _validar_texto(campo, etiqueta, valor, minimo, maximo):
@@ -38,7 +39,8 @@ class Solicitud:
                  fecha_solicitada, hora_solicitada, fecha, hora_inicial,
                  estado=EstadoSolicitud.ENVIADA, nombre_cliente=None,
                  telefono_cliente=None, tipo_electrodomestico=None,
-                 tipo_servicio=None):
+                 tipo_servicio=None, fecha_autorizacion_datos=None,
+                 version_aviso=None):
         if not (time(7, 0) <= hora_inicial <= time(15, 0)):
             raise DatoSolicitudInvalido(
                 "hora_inicial",
@@ -62,11 +64,13 @@ class Solicitud:
         self.telefono_cliente = telefono_cliente
         self.tipo_electrodomestico = tipo_electrodomestico
         self.tipo_servicio = tipo_servicio
+        self.fecha_autorizacion_datos = fecha_autorizacion_datos
+        self.version_aviso = version_aviso
 
     @classmethod
     def nueva(cls, *, ahora, fecha, hora_inicial, problema,
               nombre_cliente, telefono_cliente,
-              tipo_electrodomestico, tipo_servicio, **datos):
+              tipo_electrodomestico, tipo_servicio, acepta_datos, **datos):
         if not isinstance(tipo_electrodomestico, TipoElectrodomestico):
             raise DatoSolicitudInvalido(
                 "tipo_electrodomestico", "Selecciona un electrodoméstico válido"
@@ -93,6 +97,12 @@ class Solicitud:
         ahora_local = ahora.astimezone(ZONA_COLOMBIA)
         _validar_agenda(fecha, hora_inicial, ahora_local)
 
+        if acepta_datos is not True:
+            raise DatoSolicitudInvalido(
+                "acepta_datos",
+                "Debes autorizar el tratamiento de tus datos para enviar la solicitud",
+            )
+
         return cls(
             tipo_electrodomestico=tipo_electrodomestico,
             tipo_servicio=tipo_servicio,
@@ -103,6 +113,8 @@ class Solicitud:
             hora_inicial=hora_inicial,
             fecha_solicitada=ahora_local.date(),
             hora_solicitada=ahora_local.time(),
+            fecha_autorizacion_datos=ahora_local.replace(tzinfo=None),
+            version_aviso=VERSION_AVISO,
             **datos,
         )
 

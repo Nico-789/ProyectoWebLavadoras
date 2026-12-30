@@ -58,6 +58,16 @@
                autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore>
       </div>
 
+      <p class="aviso" id="aviso-datos">
+        Manuel Jose Mendoza Nossa es responsable de tus datos. Usa tu nombre y teléfono únicamente para contactarte y coordinar la visita por llamada o WhatsApp; no los vende ni los usa para publicidad. Puedes conocerlos, actualizarlos, rectificarlos, pedir que se supriman y revocar tu autorización escribiendo a WhatsApp al 316 875 3463.
+        <a href="/privacidad" target="_blank" rel="noopener">Leer la política completa (abre en otra pestaña)</a>.
+      </p>
+      <div class="autorizacion">
+        <input type="checkbox" id="acepta_datos" name="acepta_datos" required aria-describedby="aviso-datos error-acepta_datos">
+        <label for="acepta_datos">Autorizo el uso de mis datos según este aviso.</label>
+      </div>
+      <p class="error" id="error-acepta_datos"></p>
+
       <p class="error" id="error-general" role="alert"></p>
       <button type="submit" id="enviar">Enviar solicitud</button>
     </form>

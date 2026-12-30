@@ -66,6 +66,7 @@ def cuerpo_solicitud(**cambios):
         "hora_inicial": "08:00:00",
         "nombre_cliente": "Ana Pérez",
         "telefono_cliente": "3001234567",
+        "acepta_datos": True,
     }
     return {**datos, **cambios}
 

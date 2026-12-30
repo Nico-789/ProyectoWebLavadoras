@@ -45,3 +45,26 @@ class RelojFalso:
 
     def avanzar(self, segundos):
         self.segundos += segundos
+
+from domain.repositories.solicitud_repository import SolicitudRepository
+
+
+class RepositorioSolicitudesFalso(SolicitudRepository):
+    def __init__(self):
+        self.guardadas = []
+
+    def guardar(self, solicitud):
+        self.guardadas.append(solicitud)
+        solicitud.id = len(self.guardadas)
+
+    def obtener_por_id(self, id):
+        return None
+
+    def listar_por_estado(self, estado):
+        return []
+
+    def listar_todas(self):
+        return self.guardadas
+
+    def eliminar(self, id):
+        return False
